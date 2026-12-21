@@ -1,8 +1,12 @@
-# Stride · Preview 1.2
+# Stride · Preview 1.3
 
 Open /personal-workout-companion/v12/ for the generic sample. The original 1.1 site remains at the root. No registration, analytics, paid hosting or backend. The preview is separate from production.
 
 ## Changes
+
+Preview 1.3 adds My Plans, an offline searchable exercise bank and independent editable plans. Copying keeps day targets, while new selections start with adjustable defaults. Personal plans and per-plan positions are stored with the existing local profile and included in backups. Save the plan before closing. Exercise details use sticky Back and restore the originating scroll position. Timed sets require an explicit start.
+
+## Preview 1.2
 
 The existing session engine now tracks original slots separately from actual movements, supports reordering and preserves individual set targets. My plan contains day selection, read-only exercise details and a link back to the same day. The active list shows state, swaps and set progress. Tab history uses browser navigation without replaying workout actions.
 
@@ -30,3 +34,20 @@ Video by Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Comma
 ## Deployment
 
 Keep the /v12/ service worker scope separate. Update the shell cache name and version together. Only generic assets and encrypted bundles belong in Git. Rotate the key, IV and bundle revision together when replacing the private plan. Revert the preview commit to roll back. Avoid overwriting other app scopes or user data.
+## Preview 1.3 exercise bank
+
+wger media and adaptations under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Videos trimmed, resized and muted with extracted thumbnails. Images resized and converted to JPEG. Equipment shown is illustrative.
+
+- [Bench Press](https://wger.de/media/exercise-video/73/636fc5a2-b156-4de7-9c1a-6f9ff8a74ccb.MP4) by Goulart via wger
+- [Biceps Curl With Cable](https://wger.de/media/exercise-video/95/8294680f-3e56-4947-af14-9d66645dd8e2.MP4) by Goulart via wger
+- [Leg Curls (sitting)](https://wger.de/media/exercise-video/366/b230ec0b-1c08-4578-9d27-7e7fd5ff6392.mp4) by Goulart via wger
+- [Pull-ups](https://wger.de/media/exercise-video/475/11ab2a25-ca6b-481f-9161-1043c17e2534.mp4) by Goulart via wger
+- [Romanian Deadlift](https://wger.de/media/exercise-video/507/b683ff23-5eb7-4631-bd82-12ca7cd61165.mp4) by Goulart via wger
+- [Hip Thrust](https://wger.de/media/exercise-video/294/c6cf78b8-25b8-4afe-854b-6d29af10fcc9.mp4) by Goulart via wger
+- [Sitting Calf Raises](https://wger.de/media/exercise-video/590/aced4d22-1d08-49a0-90e8-09b2c07b7f00.mp4) by Goulart via wger
+- [Preacher Curls](https://wger.de/media/exercise-video/465/be212721-5167-4a2f-9a16-70d8a8c5aec7.mp4) by Goulart via wger
+- [Hammercurls on Cable](https://wger.de/media/exercise-video/275/aa8b1e86-f7ab-45c1-8bc7-19275b47cacb.mp4) by Goulart via wger
+- [Fly With Dumbbells](https://wger.de/media/exercise-video/238/8b5935a2-0cfb-4579-9e8f-40b6218d1d25.MP4) by Goulart via wger
+- [Plank](https://wger.de/media/exercise-images/458/b7bd9c28-9f1d-4647-bd17-ab6a3adf5770.png) by utkb via wger
+- [Treadmill Cardio](https://wger.de/media/exercise-images/1615/7792295c-83b6-4ea8-9353-ce02f0ad2559.jpg) by wger (creator unspecified) via wger
+- [Stationary bike cardio](https://wger.de/media/exercise-images/1618/c18baedc-ff98-4fb2-b4f5-38a05c12f637.png) by wger (creator unspecified) via wger

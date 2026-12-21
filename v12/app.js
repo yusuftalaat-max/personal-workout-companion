@@ -66,7 +66,7 @@ req.onsuccess=()=>{
   if(token&&P?.revision==='p12-1')token=''
   if(token&&!await unlock())return
   if(!P)P=demoPlan()
-  S.rest??=P.rest;day=S.next;loaded=true
+  buildBank();S.rest??=P.rest;day=S.next;loaded=true
   if(!b.result)save(true)
   H.scrollRestoration='manual';resetRoute();render()
  }
@@ -77,17 +77,17 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(
  function check(){if(r.waiting&&navigator.serviceWorker.controller){update=true;const f=document.querySelector('footer');if(f)f.textContent=version()}}
  check();r.onupdatefound=()=>{r.installing?.addEventListener('statechange',check)}
 })
-const version=()=> 'STRIDE   /   PREVIEW 1.2'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
+const version=()=> 'STRIDE   /   PREVIEW 1.3'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
 const btn=(action,label,c='')=>'<button class="'+c+'" data-go="'+action+'">'+label+'</button>',main=(a,b)=>btn(a,b,'primary'),row=(...x)=>'<div class=row>'+x.join('')+'</div>',card=(x,c='')=>'<section class="card '+c+'">'+x+'</section>',h=x=>'<h2>'+x+'</h2>',p=x=>'<p>'+x+'</p>',fold=(n,x)=>'<details><summary>'+n+'</summary>'+x+'</details>',file=(n,k='plan')=>'<label class=file>'+n+'<input hidden style="display:none" type=file accept="'+(k=='plan'?'.json,application/json':'image/*')+'" data-key="'+k+'"></label>'
-const item=id=>P.items[id],pic=id=>'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+'</small>'+extra+'</span>','tile')
+const item=lookup,pic=id=>'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+(item(id).timed?tx(' sec',' ث'):'')+'</small>'+extra+'</span>','tile')
 const fmt=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
 const current=()=>S.w?.q[0],blocked=id=>S.blocked.includes(id),safe=id=>!blocked(id)&&S.available[item(id).eq]!==false
 const arabic={'T-bar':'جهاز تي بار',Pulldown:'جهاز السحب العلوي','Dumbbell + bench':'دمبل ومقعد','Pec deck':'جهاز تفتيح الصدر والكتف الخلفي',Dumbbell:'دمبل',Barbell:'بار','Roman chair':'مقعد تمديد الظهر','Smith + bench':'جهاز سميث ومقعد','Press machine':'جهاز ضغط الكتف',Cable:'بكرة كابل','Barbell + rack':'بار وحامل','Leg extension':'جهاز تمديد الركبة','Leg press':'جهاز دفع الأرجل','Leg curl':'جهاز ثني الركبة',Smith:'جهاز سميث','Seated row':'جهاز التجديف جالسا','Row machine':'جهاز التجديف','Cable + rope':'كابل بحبل',Mat:'حصيرة',Bench:'مقعد'}
-const gear=e=>esc(S.ar?arabic[e.eq]||e.eq:e.eq)
+const gear=e=>e.clip?T(kit[e.gear]):esc(S.ar?arabic[e.eq]||e.eq:e.eq)
 const sets=e=>'<bdi dir=ltr>'+e.targets.join(' · ')+'</bdi>'
 function guide(id){
  const e=item(id)
- if(demo())return film(id)
+ if(e.generic)return genericGuide(e);if(e.clip)return film(id)
  let video=e.movie?'<div class="film"><video muted autoplay loop playsinline aria-label="'+T(e.name)+'" poster="'+e.photo+'" src="'+e.movie+'"></video>'+btn('movie','Ⅱ')+'</div>':''
  const picture='<img class=demo alt="'+T(e.name)+'" src="'+e.image+'">'
  const photo=S.photos[id]||e.photo
@@ -98,22 +98,23 @@ function guide(id){
  '<small>PDF · '+esc(e.page)+(video?' · <a target="_blank" rel="noreferrer" href="'+esc(e.credit)+'">Goulart / wger · '+tx('trimmed clip and still','مقطع مقتطع وصورة')+'</a><a target="_blank" rel="noreferrer" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>':'')+'</small>')
 }
 function planDay(i){
- const d=P.days[i],n=d.ids.reduce((sum,id)=>sum+item(id).targets.length,0)
- return card('<b>'+(i<P.cycle?tx('DAY ','اليوم ')+(i+1):tx('EXTRA','إضافي'))+'</b><h1>'+T(d.name)+'</h1>'+p(n?d.ids.length+tx(' exercises · ',' تمارين · ')+n+tx(' sets',' مجموعة'):tx('Recovery day','يوم راحة'))+
+ const d=active().days[i],n=d.ids.reduce((sum,id)=>sum+item(id).targets.length,0)
+ return card('<b>'+(i<active().cycle?tx('DAY ','اليوم ')+(i+1):tx('EXTRA','إضافي'))+'</b><h1>'+T(d.name)+'</h1>'+p(n?d.ids.length+tx(' exercises · ',' تمارين · ')+n+tx(' sets',' مجموعة'):tx('Recovery day','يوم راحة'))+
  (n?main('start',tx('Start workout →','ابدأ التمرين ←')):main('restday',tx('Continue to next day','الانتقال لليوم التالي'))),'hero')+
  d.ids.map(id=>tile(id,'preview',blocked(id)?' ⛔':'')).join('')
 }
 function home(){
+ if(S.active)return h(esc(active().title))+planDay(day)
  if(demo())return dashboard()
- return planDay(day)+fold(tx('Coach guidance','إرشادات المدرب'),p(T(P.notes)))
+ return planDay(day)+fold(tx('Coach guidance','إرشادات المدرب'),p(T(active().notes)))
 }
 function plan(){
- return h(tx('My Training Plan','خطتي التدريبية'))+P.days.map((d,i)=>btn('day:'+i,'<b>'+(i<P.cycle?i+1:'＋')+'</b><span>'+T(d.name)+'</span><small>'+(d.ids.length?d.ids.length+tx(' exercises',' تمارين'):tx('Recovery','راحة'))+'</small>',i===S.next?'tile selected':'tile')).join('')+
- (P.cardio?btn('cardio',tx('Start cardio · ','ابدأ الكارديو · ')+P.cardio+tx(' min',' دقيقة')):'')+p(T(P.notes))
+ return h(esc(active().title)||tx('My Training Plan','خطتي التدريبية'))+active().days.map((d,i)=>btn('day:'+i,'<b>'+(i<active().cycle?i+1:'＋')+'</b><span>'+T(d.name)+'</span><small>'+(d.ids.length?d.ids.length+tx(' exercises',' تمارين'):tx('Recovery','راحة'))+'</small>',i===S.next?'tile selected':'tile')).join('')+
+ (active().cardio?btn('cardio',tx('Start cardio · ','ابدأ الكارديو · ')+active().cardio+tx(' min',' دقيقة')):'')+p(T(active().notes))
 }
 function detail(id){
  let e=item(id)
- return h(T(e.name))+p(e.targets.length+tx(' sets · reps ',' مجموعات · التكرارات ')+sets(e))+guide(id)+btn('back',tx('Return to list','العودة للقائمة'))
+ return h(T(e.name))+p(e.targets.length+(e.timed?tx(' sets · seconds ',' مجموعات · ثوان '):tx(' sets · reps ',' مجموعات · التكرارات '))+sets(e)+(e.rest?tx(' · Rest ',' · راحة ')+e.rest+tx("s","ث"):""))+guide(id)+btn('back',tx('Return to list','العودة للقائمة'))
 }
 function queue(){
  let w=S.w
@@ -122,12 +123,12 @@ function queue(){
  let q=w.q.find(x=>x.orig===orig),id=q?.id||w.actual[orig]||orig,done=w.log.filter(l=>l.original===orig).length
  let state=w.skipped.includes(orig)?tx('Skipped','تم التخطي'):!q?tx('Completed','مكتمل'):q===current()?tx('Current','الحالي'):q.deferred?tx('Deferred','مؤجل'):tx('Pending','قادم')
  return '<article>'+row('<b>'+state+'</b>','<small>'+done+' / '+item(orig).targets.length+'</small>')+tile(id,'preview')+(id!==orig?p(tx('Instead of ','بديل عن ')+T(item(orig).name)):'')+
- (q&&q!==current()&&!blocked(id)?btn('jump:'+orig,tx('Move here','انتقل هنا')):'')+'</article>'
+ (q&&q!==current()&&!w.timing&&!blocked(id)?btn('jump:'+orig,tx('Move here','انتقل هنا')):'')+'</article>'
  }).join('')
 }
 function busy(q){
  const e=item(q.id)
- const choices=e.alts.filter(a=>safe(a.id)&&!S.w.order.includes(a.id)&&!S.w.q.some(v=>v.id===a.id)&&!S.w.log.some(v=>v.id===a.id)&&item(a.id).targets.join()===e.targets.join())
+ const choices=e.alts.filter(a=>safe(a.id)&&!S.w.order.includes(a.id)&&!S.w.q.some(v=>v.id===a.id)&&!S.w.log.some(v=>v.id===a.id)&&(S.w.config||item(a.id).targets.join()===e.targets.join()))
  return h(tx('Equipment busy?','الجهاز مشغول؟'))+choices.map(a=>'<b>'+T(a.reason)+'</b>'+h(T(item(a.id).name))+guide(a.id)+p(tx('Use only if familiar and suitable. Check the load.','اختر حركة مألوفة ومناسبة وراجع الوزن.'))+main('use:'+a.id,tx('Available · use this','متاح · استخدم البديل'))).join('')+
  (!choices.length?card(tx('No matching substitute. Defer or skip.','لا يوجد بديل مناسب. أجّل التمرين أو تخطّه.')):'')+row(options())
 }
@@ -135,15 +136,21 @@ function busy(q){
 function settings(){
  return p(tx('Data and backups stay on this device unless you share them. Backups are unencrypted.','تبقى البيانات والنسخ محليا ما لم تشاركها. النسخ الاحتياطية غير مشفرة.'))+h(tx('Rest in seconds','الراحة بالثواني'))+row(...[60,90,120,180].map(v=>btn('time:'+v,v,v==S.rest?'selected':'')))+
  btn('sound',tx('Voice','الصوت')+' · '+(S.voice?'✓':'–'))+btn('export',tx('Export private backup','تصدير نسخة خاصة'))+file(tx('Replace plan or restore backup','استبدال الخطة أو استعادة نسخة'))+
- h(tx('Exercise restrictions','التمارين المحظورة'))+p(tx('Tap to block or unblock.','اضغط للحظر أو الإلغاء'))+Object.keys(P.items).map(id=>tile(id,'block',blocked(id)?' ⛔':'')).join('')
+ h(tx('Exercise restrictions','التمارين المحظورة'))+p(tx('Tap to block or unblock.','اضغط للحظر أو الإلغاء'))+Object.keys(bank).map(id=>tile(id,'block',blocked(id)?' ⛔':'')).join('')
 }
 function workoutHistory(){
- return h(tx('Workout history','سجل التمارين'))+(!S.h.length?p(tx('No sessions yet','لا توجد حصص بعد')):'')+S.h.map(w=>card('<b>'+esc(w.name)+'</b> · '+new Date(w.start).toLocaleDateString()+
- p(fmt(Math.round(w.ms/1000))+' · '+esc(w.status))+fold(tx('Details','التفاصيل'),w.events.map(e=>'<article>'+esc(e)+'</article>').join('')+w.log.map(l=>'<article>'+esc(l.name)+(l.original&&l.original!==l.id&&l.key===P.key&&item(l.original)?' ← '+T(item(l.original).name):'')+' · '+l.n+'/'+l.target+' '+tx('reps','عدة')+' · '+esc(l.kg||'—')+' kg · '+fmt(l.sec)+'</article>').join('')))).join('')||''
+ return h(tx('Workout history','سجل التمارين'))+(!S.h.length?p(tx('No sessions yet','لا توجد حصص بعد')):'')+S.h.map(w=>card('<b>'+esc(w.name)+(w.planTitle?' · '+esc(w.planTitle):'')+'</b> · '+new Date(w.start).toLocaleDateString()+
+ p(fmt(Math.round(w.ms/1000))+' · '+esc(w.status))+fold(tx('Details','التفاصيل'),w.events.map(e=>'<article>'+esc(e)+'</article>').join('')+w.log.map(l=>'<article>'+esc(l.name)+(l.original&&l.original!==l.id&&l.key===P.key&&item(l.original)?' ← '+T(item(l.original).name):'')+' · '+l.n+'/'+l.target+' '+(l.timed?tx('sec','ث'):tx('reps','عدة'))+' · '+esc(l.kg||'—')+' kg · '+fmt(l.sec)+'</article>').join('')))).join('')||''
 }
 
 function options(){return (S.w.q.length>1?btn('defer',tx('Move to end','تأجيل للنهاية')):'')+btn('skip',tx('Skip exercise','تخطي التمرين'))}
-function timer(w){if(current()&&!blocked(current().id))return demoRest(w)
+function timed(q,running){
+ const e=item(q.id)
+ return h(T(e.name))+p(tx('Set ','مجموعة ')+(q.i+1)+' / '+e.targets.length)+guide(q.id)+'<div class=clock>'+fmt(e.targets[q.i])+'</div>'+
+ (running?'':main('begin',tx('Start timer','ابدأ المؤقت')))+row(running?btn('skip',tx('Skip','تخط')):btn('busy',tx('Machine busy','الجهاز مشغول')),btn('pause',tx('Pause','توقف مؤقت')),btn('pain',tx('Pain','ألم'),'warn'))
+}
+function timer(w){if(w.timing)return timed(current(),true)
+if(current()&&!blocked(current().id))return demoRest(w)
  let q=current()
  return card('<div class=center><b>'+(q?tx('REST · NEXT','راحة · التالي'):tx('CARDIO','كارديو'))+'</b></div><div class=clock></div>'+
  (q&&!blocked(q.id)?h(T(item(q.id).name))+p(esc(item(q.id).eq)+' · '+(q.i+1)+' / '+item(q.id).targets.length+' · '+item(q.id).targets[q.i]+tx(' reps',' عدة'))+guide(q.id):'')+
@@ -157,28 +164,28 @@ function workout(){
  if(blocked(q.id))return h(tx('Exercise blocked','تمرين محظور'))+p(T(item(q.id).name))+options()+btn('pause',tx('Pause','إيقاف مؤقت'))
  if(view==='busy'||!safe(q.id))return busy(q)+btn('pause',tx('Pause','إيقاف مؤقت'))
  let e=item(q.id),i=q.i,n=e.targets[i],last=[...w.log].reverse().find(l=>l.id===q.id&&l.kg)||S.h.flatMap(x=>x.log.slice().reverse()).find(l=>l.id===q.id&&l.key===P.key&&l.kg)
- return demoLift(w,q,last)
+ return e.timed?timed(q,false):demoLift(w,q,last)
 }
 let epoch=0,depth=0
-const route=()=>({epoch,depth,view,day,y:scrollY})
+const route=()=>({epoch,depth,view,day,y:scrollY,origin,di,left:document.querySelector('.groups')?.scrollLeft})
 function resetRoute(){
  epoch=Date.now()+Math.random();depth=0;view=''
  H.replaceState({...route(),y:0},'')
 }
 function go(next,i=day){
- H.replaceState(route(),'');day=i;view=next;depth++
+ H.replaceState(route(),'');if(next.startsWith('preview:'))origin=view;day=i;view=next;depth++
  H.pushState({...route(),y:0},'');render();scrollTo(0,0)
 }
 window.addEventListener('popstate',({state:r})=>{
  if(!loaded)return
- if(r?.epoch===epoch){view=r.view;day=r.day;depth=r.depth}
+ if(r?.epoch===epoch&&!(r.view==='editor'&&!draft?.days[r.di])&&!(r.view==='review'&&!picks.length)){view=r.view;day=r.day;depth=r.depth;origin=r.origin;di=r.di}
  else {day=S.next;resetRoute()}
- render();scrollTo(0,r?.epoch===epoch?r.y:0)
+ render();if(r?.left&&document.querySelector(".groups"))document.querySelector(".groups").scrollLeft=r.left;scrollTo(0,r?.epoch===epoch?r.y:0)
 })
 function controls(a,id){
  const w=S.w
  if(a==='back'){if(depth)H.back();else{day=S.next;resetRoute();render()}return true}
- if(a==='return'){resetRoute();render();scrollTo(0,0);return true}
+ if(a==='return'){go('');return true}
  if(a==='home'&&!w){day=S.next;resetRoute();render();scrollTo(0,0);return true}
  if(a==='preview'){go('preview:'+id);return true}
  if(a==='day'&&!w){go('day',+id);return true}
@@ -186,9 +193,9 @@ function controls(a,id){
  if(['list','busy'].includes(a)&&w){go(a);return true}
  if(a==='jump'&&w){
   const j=w.q.findIndex(x=>x.orig===id)
-  if(j>0&&!blocked(w.q[j].id)){
+  if(j>0&&!w.timing&&!blocked(w.q[j].id)){
    w.q[0].deferred=true;w.q.unshift(w.q.splice(j,1)[0]);w.ready=w.paused||now();delete w.undo
-   save();resetRoute();render();scrollTo(0,0)
+   save();go('')
   }
   return true
  }
@@ -196,10 +203,14 @@ function controls(a,id){
 }
 function render(){
  document.documentElement.dir=S.ar?'rtl':'ltr';document.documentElement.lang=S.ar?'ar':'en'
- const id=view.split(':')[1],w=S.w
- const content=id?detail(id):w?(view==='list'?queue():workout()):view==='history'?workoutHistory():view==='settings'?settings():view==='plan'?plan():view==='day'?planDay(day):view==='done'?card(h(tx('Session saved','تم الحفظ'))+p(S.h[0].log.length+tx(' sets · ',' مجموعة · ')+fmt(Math.round(S.h[0].ms/1000)))+main('home',tx('Next session','الحصة التالية'))+btn('history',tx('History','السجل'))):home()
- root.innerHTML='<header><strong>❯❯ STRIDE</strong>'+ (view&&view!=='done'?btn('back',tx('Back','رجوع')):w&&w.order.length?btn('list',tx('Exercises','التمارين')):'')+btn('lang',S.ar?'EN':'عربي')+'</header>'+
- content+'<footer>'+version()+'</footer>'+(!w?'<nav>'+[['home','Home','الرئيسية'],['plan','My plan','خطتي'],['history','History','السجل'],['settings','Settings','الإعدادات']].map(([k,en,ar])=>btn(k,tx(en,ar),k===(view==='day'||id?'plan':view||'home')?'current':'')).join('')+'</nav>':'')
+ const id=view.startsWith('preview:')?view.split(':')[1]:null,w=S.w
+ if(!id)origin=view
+ const page={plans,bank:bankPage,pick:bankPage,review:bankPage,editPlan:editor,editor:editDay}[view]
+ const content=page?page():id?detail(id):w?(view==='list'?queue():workout()):view==='history'?workoutHistory():view==='settings'?settings():view==='plan'?plan():view==='day'?planDay(day):view==='done'?card(h(tx('Session saved','تم الحفظ'))+p(S.h[0].log.length+tx(' sets · ',' مجموعة · ')+fmt(Math.round(S.h[0].ms/1000)))+main('home',tx('Next session','الحصة التالية'))+btn('history',tx('History','السجل'))):home()
+ root.innerHTML='<header><strong>❯❯ STRIDE</strong>'+ (view&&view!=='done'?btn('back',tx('‹ Back','رجوع ›')):w&&w.order.length?btn('list',tx('Exercises','التمارين')):'')+(!w?btn('settings','⚙'):'')+btn('lang',S.ar?'EN':'عربي')+'</header>'+
+ content+'<footer>'+version()+'</footer>'+(!w?'<nav>'+[['home','Home','الرئيسية'],['plans','My Plans','خططي'],['bank','Exercises','التمارين'],['history','History','السجل']].map(([k,en,ar])=>btn(k,tx(en,ar),k===(['plan','day','editor','editPlan'].includes(origin)?'plans':origin||'home')?'current':'')).join('')+'</nav>':'')
+ narrow()
+ root.querySelector('[data-go=settings]')?.setAttribute('aria-label',tx('Settings','الإعدادات'))
  const v=root.querySelector('video')
  if(v){const b=root.querySelector('[data-go=movie]');b.setAttribute('aria-label',tx('Play or pause','تشغيل أو إيقاف'));v.muted=true;v.onpause=()=>b.textContent='▶';v.onplaying=()=>b.textContent='❚❚';v.play().catch(()=>b.textContent='▶')}
  tick()
@@ -211,7 +222,7 @@ function speak(s){
 }
 function finish(status){
  let w=S.w;w.ms=(w.paused||now())-w.start-w.breaks;w.status=status
- if(status==='Complete'&&w.day<P.cycle&&w.log.length)S.next=(w.day+1)%P.cycle
+ if(status==='Complete'&&w.day<active().cycle&&w.log.length)S.next=(w.day+1)%active().cycle
  delete w.undo;S.h.unshift(w);S.w=null;S.available={};day=S.next;view='done'
 }
 function advance(){
@@ -219,7 +230,7 @@ function advance(){
 }
 function act(a,id){
  let w=S.w,q=current(),t=now()
- if(controls(a,id))return
+ if(manage(a,id)||controls(a,id))return
  view=''
  switch(a){
  
@@ -228,20 +239,22 @@ function act(a,id){
  case 'block':S.blocked=blocked(id)?S.blocked.filter(i=>i!==id):S.blocked.concat(id);view='settings';break
  case 'sound':S.voice=!S.voice;speak(tx('Voice on','تم تشغيل الصوت'));view='settings';break
  case 'time':S.rest=+id;view='settings';break
- case 'restday':day=S.next=(day+1)%P.cycle;break
+ case 'restday':day=S.next=(day+1)%active().cycle;break
  case 'start':case 'cardio':{
- let d=P.days[day],c=a==='cardio'
- S.w={name:c?'Cardio':d.name[+S.ar],day:c?null:day,start:t,breaks:0,ready:t,total:d.ids.length,order:c?[]:d.ids.slice(),actual:{},skipped:[],q:c?[]:d.ids.map(id=>({id,orig:id,i:0})),log:[],events:[],until:c?t+P.cardio*60000:0}
+ let d=active().days[day],c=a==='cardio'
+ S.w={config:d.config?structuredClone(d.config):null,planTitle:active().title,name:c?'Cardio':d.name[+S.ar],day:c?null:day,start:t,breaks:0,ready:t,total:d.ids.length,order:c?[]:d.ids.slice(),actual:{},skipped:[],q:c?[]:d.ids.map(id=>({id,orig:id,i:0})),log:[],events:[],until:c?t+active().cardio*60000:0}
  break}
+ case 'begin':w.timing=true;w.ready=t;w.until=t+item(q.id).targets[q.i]*1000;break
  case 'log':{
  let r=document.querySelector('#reps'),k=document.querySelector('#kg')
+ if(w.timing){r={value:item(q.id).targets[q.i],checkValidity:()=>true};k={value:'',checkValidity:()=>true};delete w.timing;w.until=0}
  if(!r.value||!r.checkValidity()||!k.checkValidity()||!Number.isInteger(+r.value))return alert(tx('Check your entries','راجع القيم'))
  let e=item(q.id)
  w.undo=structuredClone(w.q)
- w.log.push({original:q.orig,key:P.key,id:q.id,name:e.name[+S.ar]+' · '+e.eq,n:+r.value,target:e.targets[q.i],kg:k.value,sec:Math.max(0,Math.round((t-w.ready)/1000))})
+ w.log.push({timed:!!e.timed,original:q.orig,key:P.key,id:q.id,name:e.name[+S.ar]+' · '+e.eq,n:+r.value,target:e.targets[q.i],kg:k.value,sec:e.timed?e.targets[q.i]:Math.max(0,Math.round((t-w.ready)/1000))})
  delete q.reps;delete q.kg
  if(++q.i>=e.targets.length)advance()
- if(S.w){w.until=t+S.rest*1000;speak(tx('Rest','راحة'))}
+ if(S.w){w.until=t+(e.rest||S.rest)*1000;speak(tx('Rest','راحة'))}
  break}
  case 'undo':if(w.undo){w.q=w.undo;w.log.pop();delete w.undo;w.ready=t}break
  case 'pause':w.paused=t;break
@@ -249,10 +262,10 @@ function act(a,id){
  case 'stop':finish('Partial');break
  case 'pain':S.blocked.push(q.id);w.events.push('Pain · '+item(q.id).name[+S.ar]);finish('Pain');break
  case 'extend':w.until+=30000;break
- case 'endtimer':if(q){w.until=0;w.ready=t;speak(item(q.id).name[+S.ar])}else finish('Cardio');break
+ case 'endtimer':if(w.timing)return act('log');if(q){w.until=0;w.ready=t;speak(item(q.id).name[+S.ar])}else finish('Cardio');break
  case 'missing':case 'confirm':S.available[item(id).eq]=a==='confirm';view='busy';break
  case 'defer':case 'skip':case 'swap':
- w.events.push(a+' · '+item(q.id).name[+S.ar]+(id?' → '+item(id).name[+S.ar]:''));w.ready=t;delete w.undo
+ if(w.timing){delete w.timing;w.until=0}w.events.push(a+' · '+item(q.id).name[+S.ar]+(id?' → '+item(id).name[+S.ar]:''));w.ready=t;delete w.undo
  if(a==='skip'){w.skipped.push(q.orig);advance()}
  else if(a==='swap'){w.actual[q.orig]=id;w.q[0]={id,i:q.i,orig:q.orig}}
  else {q.deferred=true;w.q.push(w.q.shift())}
@@ -267,7 +280,7 @@ function tick(){
  let w=S.w;if(!w?.until||w.paused)return
  let s=Math.ceil((w.until-now())/1000)
  if(s<=0){
- if(current()&&view){w.until=0;w.ready=now();save();return}
+ if(current()&&view&&!w.timing){w.until=0;w.ready=now();save();return}
  return act('endtimer')
  }
  let c=document.querySelector('.clock');if(c)c.textContent=fmt(s)
@@ -301,9 +314,21 @@ root.onchange=async e=>{
  let data=JSON.parse(await f.text()),plan=data.plan||data;if(plan.key==='stride-demo')plan=demoPlan(plan.rows,plan.custom);else validate(plan)
  if(P&&!confirm(tx('Replace plan? A backup restore also replaces history. Export first.','استبدال الخطة؟ استعادة النسخة تستبدل السجل أيضا. صدّر أولا.')))return
  let state=data.state||{...S,next:0,rest:plan.rest||90}
- if(!Array.isArray(state.blocked)||!state.photos||!state.available||!Array.isArray(state.h)||state.w||!plan.days[state.next])throw Error()
+ if(state.active&&!state.plans?.[state.active])throw Error()
+ if(!Array.isArray(state.blocked)||!state.photos||!state.available||!Array.isArray(state.h)||state.w||!(state.plans?.[state.active]||plan).days[state.next])throw Error()
  if(P&&P.key!==plan.key&&!data.state){state.photos={};state.blocked=S.blocked.length?Object.keys(plan.items):[]}
- P=plan;S=state;day=S.next;resetRoute();save(true)
+ const allowed={...demoPlan().items,...plan.items}
+ for(let [key,x] of Object.entries(state.plans||{})){
+ if(!/^[a-f0-9-]{36}$/.test(key)||key!==x.id||!x.days?.length||!Number.isInteger(x.cycle)||x.cycle<1||x.cycle>x.days.length)throw Error()
+ for(let d of x.days){
+ if(!Array.isArray(d.name)||new Set(d.ids).size!==d.ids.length)throw Error()
+ for(let i of d.ids){
+ let c=d.config[i]
+ if(!/^\d+$/.test(i)||(!allowed[i]&&!(+i>=201&&+i<=213))||!c.targets.length||![...c.targets,c.rest].every(n=>Number.isInteger(n)&&n>0))throw Error()
+ }
+ }
+ }
+ P=plan;S=state;buildBank();day=S.next;resetRoute();save(true)
  navigator.storage?.persist?.()
  }else{
  let im=await createImageBitmap(f),c=document.createElement('canvas'),scale=Math.min(1,960/Math.max(im.width,im.height))
