@@ -1,4 +1,4 @@
-const key='stride12-v3',files=['./','index.html','app.js','session.js','media0.js', 'media1.js', 'media2.js', 'media3.js', 'builder.js','motion.js','icon.svg','app.webmanifest']
+const key='stride12-v4',files=['./','index.html','app.js','session.js','media0.js', 'media1.js', 'media2.js', 'media3.js', 'builder.js','motion.js','icon.svg','app.webmanifest']
 const urls=files.map(f=>new URL(f,self.registration.scope).href)
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(urls.map(f=>new Request(f,{cache:'reload'})))))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('stride12-')&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))

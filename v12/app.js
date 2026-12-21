@@ -10,7 +10,10 @@ function save(plan=false){
   localStorage.setItem(journal,JSON.stringify({key:P.key,pending}))
  }catch{}
  const t=db.transaction('data','readwrite'),s=t.objectStore('data')
- if(plan)s.put(P,profile+'plan')
+ if(plan){
+  s.put(P,profile+'plan')
+  if(P.revision==='p12-1'&&!demo())s.put(P,profile+'original')
+ }
  s.put(S,profile+'state')
  t.oncomplete=()=>{try{
   if(JSON.parse(localStorage.getItem(journal))?.pending.revision===revision)localStorage.removeItem(journal)
@@ -20,7 +23,23 @@ function save(plan=false){
 const H=window.history
 let token=location.hash.startsWith('#unlock=')?location.hash.slice(8):''
 if(location.hash)H.replaceState(null,'',location.pathname+location.search)
+const privateEntry=!!token||new URLSearchParams(location.search).has('coach')
 let loaded=false
+function selectOriginal(){
+ if(S.active){
+  S.positions??={}
+  S.positions[S.active]=S.next
+  S.active=''
+  S.next=S.positions.base||0
+ }
+ if(!P.days[S.next])S.next=0
+ delete S.returnOriginal
+}
+function protect(obj){
+ if(!obj||typeof obj!=='object'||Object.isFrozen(obj))return obj
+ for(const v of Object.values(obj))protect(v)
+ return Object.freeze(obj)
+}
 async function unlock(){
  try{
   root.textContent='Opening your workout…  ·  جارٍ فتح التمرين'
@@ -37,12 +56,8 @@ async function unlock(){
   let clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12))
   let plan=await new Response(new Blob([clear]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
   validate(plan)
-  if(P?.key!==plan.key){
-   if(S.w)throw Error()
-   S={...S,rest:plan.rest,next:0,available:{},photos:{}}
-  }
-  plan.revision='p12-1';P=plan;save(true)
- }catch{root.innerHTML='<h2>Could not open the plan</h2>Use the full private link online in a current browser. Finish any active demo first.<p dir="rtl">افتح الرابط الخاص بالكامل مع الإنترنت بعد إنهاء أي تمرين تجريبي.</p><a href="./">Home · الرئيسية</a>';return false}
+  plan.revision='p12-1';P=plan
+ }catch{root.innerHTML='<h2>Could not open the plan</h2>Use the full private link online in a current browser. <p dir="rtl">افتح الرابط الخاص بالكامل مع الإنترنت.</p><a href="./">Home · الرئيسية</a>';return false}
  return true
 }
 const req=indexedDB.open('stride-preview',1)
@@ -50,7 +65,7 @@ profile='v12-'
 req.onupgradeneeded=()=>req.result.createObjectStore('data')
 req.onsuccess=()=>{
  db=req.result
- const t=db.transaction('data'),s=t.objectStore('data'),a=s.get(profile+'state'),b=s.get(profile+'plan'),legacy=s.get('state'),old=s.get('plan')
+ const t=db.transaction('data'),s=t.objectStore('data'),a=s.get(profile+'state'),b=s.get(profile+'plan'),legacy=s.get('state'),old=s.get('plan'),original=s.get(profile+'original')
  t.oncomplete=async()=>{
   S=a.result||S;P=b.result
   if(!a.result&&legacy.result){
@@ -63,11 +78,29 @@ req.onsuccess=()=>{
     S={...pending.pending,photos:S.photos};save()
    }
   }catch{}
-  if(token&&P?.revision==='p12-1')token=''
+  const previous=P
+  const backup=original.result
+  if((!P||demo())&&backup?.revision==='p12-1')P=backup
+  if((!P||demo())&&old.result?.key&&old.result.key!=='stride-demo'&&!token)P=old.result
+  if(token&&P?.revision==='p12-1'&&!demo())token=''
   if(token&&!await unlock())return
+  if(privateEntry&&(!P||demo())){
+   root.textContent='Open your full private Stride link to access the coach plan. · افتح رابط سترايد الخاص بالكامل لعرض خطة المدرب'
+   return
+  }
   if(!P)P=demoPlan()
+  const recovered=P!==previous&&!demo()
+  if(!demo()&&(privateEntry||recovered)){
+   if(S.w){
+    S.returnOriginal=true
+    if(previous?.key==='stride-demo'&&!S.active)S.w.sourceDemo=previous
+   }else selectOriginal()
+  }
+  if(!active().days[S.next])S.next=0
   buildBank();S.rest??=P.rest;day=S.next;loaded=true
-  if(!b.result)save(true)
+  if(!backup&&P.revision==='p12-1'&&!recovered&&b.result)db.transaction('data','readwrite').objectStore('data').put(P,profile+'original')
+  if(!b.result||recovered)save(true)
+  else if(privateEntry)save()
   H.scrollRestoration='manual';resetRoute();render()
  }
 }
@@ -77,7 +110,7 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(
  function check(){if(r.waiting&&navigator.serviceWorker.controller){update=true;const f=document.querySelector('footer');if(f)f.textContent=version()}}
  check();r.onupdatefound=()=>{r.installing?.addEventListener('statechange',check)}
 })
-const version=()=> 'STRIDE   /   PREVIEW 1.3'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
+const version=()=> 'STRIDE   /   PREVIEW 1.3.1'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
 const btn=(action,label,c='')=>'<button class="'+c+'" data-go="'+action+'">'+label+'</button>',main=(a,b)=>btn(a,b,'primary'),row=(...x)=>'<div class=row>'+x.join('')+'</div>',card=(x,c='')=>'<section class="card '+c+'">'+x+'</section>',h=x=>'<h2>'+x+'</h2>',p=x=>'<p>'+x+'</p>',fold=(n,x)=>'<details><summary>'+n+'</summary>'+x+'</details>',file=(n,k='plan')=>'<label class=file>'+n+'<input hidden style="display:none" type=file accept="'+(k=='plan'?'.json,application/json':'image/*')+'" data-key="'+k+'"></label>'
 const item=lookup,pic=id=>'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+(item(id).timed?tx(' sec',' ث'):'')+'</small>'+extra+'</span>','tile')
 const fmt=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -105,7 +138,7 @@ function planDay(i){
 }
 function home(){
  if(S.active)return h(esc(active().title))+planDay(day)
- if(demo())return dashboard()
+ if(demo())return p(tx('Demo · For your coach plan, open your private link.','تجربة · لخطة المدرب افتح رابطك الخاص.'))+dashboard()
  return planDay(day)+fold(tx('Coach guidance','إرشادات المدرب'),p(T(active().notes)))
 }
 function plan(){
@@ -222,8 +255,8 @@ function speak(s){
 }
 function finish(status){
  let w=S.w;w.ms=(w.paused||now())-w.start-w.breaks;w.status=status
- if(status==='Complete'&&w.day<active().cycle&&w.log.length)S.next=(w.day+1)%active().cycle
- delete w.undo;S.h.unshift(w);S.w=null;S.available={};day=S.next;view='done'
+ if(!w.sourceDemo&&status==='Complete'&&w.day<active().cycle&&w.log.length)S.next=(w.day+1)%active().cycle
+ delete w.undo;delete w.sourceDemo;S.h.unshift(w);S.w=null;if(S.returnOriginal)selectOriginal();S.available={};day=S.next;view='done'
 }
 function advance(){
  let w=S.w;w.q.shift();if(!w.q.length)finish(w.log.length?'Complete':'Skipped')

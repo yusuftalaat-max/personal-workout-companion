@@ -15,10 +15,12 @@ const additions=[
 let bank={},draft,di=0,picks=[],filter='',query='',replaceId='',kitFilter=''
 const active=()=>S.plans?.[S.active]||P
 function buildBank(){
- bank={...demoPlan().items,...P.items}
+ if(!demo())protect(P)
+ bank={...demoPlan().items}
  additions.forEach(([k,en,ar,eq,c,d,alt,timed],i)=>{
  bank[i+201]={...clips[k],generic:true,name:[en,ar],eq,cue:[c,d],timed,targets:timed?[timed]:[10,10,10],alts:alt?[{id:String(alt),reason:['Similar exercise · adjust effort','تمرين مشابه · اضبط الجهد']}]:[]}
  })
+ Object.assign(bank,structuredClone(P.items))
  Object.assign(arabic,{'Barbell + bench':'بار ومقعد','Pull-up bar':'عقلة','Calf machine':'جهاز السمانة','Preacher bench':'مسند الذراعين',Treadmill:'سير',Bike:'دراجة'})
 }
 function genericGuide(e){
@@ -42,9 +44,9 @@ const groups=[
 const matches=(id,g)=>g[2].test(bank[id].name[0].toLowerCase())
 const draftDay=()=>draft.days[di]
 function lookup(id){
- let e=bank[id];if(!e)return
+ let e=S.w?.sourceDemo?.items[id]||P.items[id]||bank[id];if(!e)return
  let w=S.w,orig=w?.q.find(q=>q.id===id)?.orig||id
- let cfg=w?w.config?.[orig]:active().days[day]?.config?.[id]
+ let cfg=w?w.config?.[orig]:S.active?active().days[day]?.config?.[id]:null
  if(!w&&origin==='bank')cfg=null
  if(!w&&['editor','pick','review'].includes(origin)&&draft)cfg=draftDay()?.config[id]
  return cfg?{...e,...cfg}:e
@@ -119,7 +121,7 @@ function manage(a,id=''){
  case 'delete':if(id&&confirm(tx('Delete this plan?','حذف الخطة؟'))){
  delete S.plans[id];if(S.active===id)switchTo('');resetRoute();save();go('plans')}return true
  case 'new':case 'modify':case 'duplicate':
- draft=a==='new'?{title:'',days:[]}:{title:(id?x.title:tx('My workout','تماريني'))+(a==='duplicate'?tx(' copy',' نسخة'):''),cycle:x.cycle,cardio:x.cardio,days:x.days.map(d=>({name:d.name.slice(),rest:!d.ids.length,ids:d.ids.slice(),config:structuredClone(d.config||Object.fromEntries(d.ids.map(i=>[i,{targets:bank[i].targets.slice(),rest:S.rest}])))}))}
+ draft=a==='new'?{title:'',days:[]}:{title:(id?x.title:tx('My workout','تماريني'))+(a==='duplicate'?tx(' copy',' نسخة'):''),cycle:x.cycle,cardio:x.cardio,days:x.days.map(d=>({name:d.name.slice(),rest:!d.ids.length,ids:d.ids.slice(),config:structuredClone(d.config||Object.fromEntries(d.ids.map(i=>[i,{targets:(P.items[i]||bank[i]).targets.slice(),rest:S.rest}])))}))}
  draft.id=a==='modify'?id:crypto.randomUUID();resetRoute();go('plans');go('editPlan');return true
  case 'addDay':case 'restDay':{
  let n=draft.days.length+1,r=a==='restDay';draft.days.push({name:r?['Rest','راحة']:['Day '+n,'يوم '+n],ids:[],config:{},rest:r});delete draft.cycle
