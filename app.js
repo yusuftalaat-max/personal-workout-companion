@@ -1,33 +1,34 @@
 const root=document.querySelector('main'),now=Date.now
-let db,P,S={next:0,h:[],blocked:[],photos:{},available:{},ar:false},view='',day=0,update=false
+let profile='',db,P,S={next:0,h:[],blocked:[],photos:{},available:{},ar:false},view='',day=0,update=false
 const tx=(a,b)=>S.ar?b:a,T=a=>esc(a[+S.ar]),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 function save(plan=false){
  const t=db.transaction('data','readwrite'),s=t.objectStore('data')
- if(plan)s.put(P,'plan')
- s.put(S,'state')
+ if(plan)s.put(P,profile+'plan')
+ s.put(S,profile+'state')
  t.onabort=()=>alert(tx('Storage failed. Export your data.','تعذر الحفظ. صدّر بياناتك'))
 }
 const req=indexedDB.open('stride-preview',1)
 req.onupgradeneeded=()=>req.result.createObjectStore('data')
-req.onsuccess=()=>{db=req.result;let t=db.transaction('data'),s=t.objectStore('data'),a=s.get('state'),b=s.get('plan')
- t.oncomplete=()=>{S=a.result||S;P=b.result;day=S.next;render()}}
+req.onsuccess=()=>{db=req.result;let t=db.transaction('data'),s=t.objectStore('data'),a=s.get('state'),b=s.get('plan'),x=s.get('demo-state'),y=s.get('demo-plan')
+ t.oncomplete=()=>{if(b.result&&b.result.key!=='stride-demo'&&new URLSearchParams(location.search).has('preview'))profile='demo-'
+ S=(profile?x:a).result||S;P=(profile?y:b).result||demoPlan();if(invited&&!S.w&&demo()){P=invited;save(true)}S.rest??=60;day=S.next;render()}}
 req.onerror=()=>root.textContent='Enable browser storage'
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>{
  function check(){if(r.waiting&&navigator.serviceWorker.controller){update=true;const f=document.querySelector('footer');if(f)f.textContent=version()}}
  check();r.onupdatefound=()=>{r.installing?.addEventListener('statechange',check)}
 })
-const version=()=> 'STRIDE   /   PREVIEW 1.0'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
+const version=()=> 'STRIDE   /   PREVIEW 1.1'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
 const btn=(action,label,c='')=>'<button class="'+c+'" data-go="'+action+'">'+label+'</button>',main=(a,b)=>btn(a,b,'primary'),row=(...x)=>'<div class=row>'+x.join('')+'</div>',card=(x,c='')=>'<section class="card '+c+'">'+x+'</section>',h=x=>'<h2>'+x+'</h2>',p=x=>'<p>'+x+'</p>',fold=(n,x)=>'<details><summary>'+n+'</summary>'+x+'</details>',file=(n,k='plan')=>'<label class=file>'+n+'<input hidden style="display:none" type=file accept="'+(k=='plan'?'.json,application/json':'image/*')+'" data-key="'+k+'"></label>'
 const item=id=>P.items[id],pic=id=>'<img alt="" src="'+esc(item(id).image)+'">',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+esc(item(id).eq)+' · '+item(id).targets.join(' / ')+'</small>'+extra+'</span>','tile')
 const fmt=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
 const current=()=>S.w?.q[0],blocked=id=>S.blocked.includes(id),safe=id=>!blocked(id)&&S.available[item(id).eq]!==false
-function guide(id){
+function guide(id){if(demo())return film(id)+main("start",tx("Start workout","ابدأ التمرين"))
  let e=item(id),url=new URL(e.video),v=url.searchParams.get('v')||url.pathname.split('/').pop()
  return '<img class=demo alt="'+T(e.name)+'" src="'+e.image+'">'+
  fold(tx('▶  Watch demo · online','▶  شاهد الشرح · إنترنت'),'<div data-video="'+esc(v)+'">'+btn('play',tx('Load YouTube loop','تشغيل يوتيوب بالتكرار'))+'</div><a target=_blank rel=noreferrer href="'+esc(e.video)+'">YouTube ↗</a>')+
  fold(tx('Setup & notes','الجهاز والملاحظات'),esc(e.eq)+' · p. '+esc(e.page)+p(esc(e.note))+(S.photos[id]?'<img class=demo src="'+esc(S.photos[id])+'">':'')+file(tx('Add equipment photo','أضف صورة الجهاز'),id))
 }
-function home(){
+function home(){if(demo())return dashboard()
  let d=P.days[day],days=P.days.map((v,i)=>btn('day:'+i,(i<P.cycle?i+1+' · ':'')+T(v.name),i===day?'selected':'')).join('')
  return card('<b>'+ (day===S.next?tx('UP NEXT','التالي'):tx('YOUR CHOICE','اختيارك'))+'</b><h1>'+T(d.name)+'</h1>'+p(d.ids.length?d.ids.length+tx(' exercises · ',' تمارين · ')+d.ids.reduce((n,id)=>n+item(id).targets.length,0)+tx(' sets',' مجموعة'):tx('Recovery day','يوم راحة'))+main(d.ids.length?'start':'restday',d.ids.length?tx('Start workout →','ابدأ التمرين ←'):tx('Show next day','عرض اليوم التالي')),'hero')+
  row(btn('history',tx('History','السجل')),btn('settings',tx('Settings','الإعدادات')),P.cardio?btn('cardio',tx('Cardio','كارديو')):'')+
@@ -42,7 +43,7 @@ function history(){
  return h(tx('Workout history','سجل التمارين'))+(!S.h.length?p(tx('No sessions yet','لا توجد حصص بعد')):'')+S.h.map(w=>card('<b>'+esc(w.name)+'</b> · '+new Date(w.start).toLocaleDateString()+
  p(fmt(Math.round(w.ms/1000))+' · '+esc(w.status))+fold(tx('Details','التفاصيل'),w.events.map(e=>'<article>'+esc(e)+'</article>').join('')+w.log.map(l=>'<article>'+esc(l.name)+' · '+l.n+'/'+l.target+' '+tx('reps','عدة')+' · '+esc(l.kg||'—')+' kg · '+fmt(l.sec)+'</article>').join('')))).join('')||''
 }
-function busy(q){
+function busy(q){if(demo())return demoBusy(q)
  const e=item(q.id),choices=e.alts.filter(a=>!blocked(a.id)&&!S.w.q.some(v=>v.id===a.id)&&!S.w.log.some(v=>v.id===a.id)&&item(a.id).targets.join()==e.targets.join())
  return h(tx('Machine busy','الجهاز مشغول'))+p(T(e.name))+choices.map(a=>{
  let f=item(a.id),v=S.available[f.eq]
@@ -52,7 +53,7 @@ function busy(q){
  (!choices.length?p(tx('No matching alternative in your plan.','لا يوجد بديل مطابق في خطتك.')):'')+options()
 }
 function options(){return (S.w.q.length>1?btn('defer',tx('Move to end','تأجيل للنهاية')):'')+btn('skip',tx('Skip exercise','تخطي التمرين'))}
-function timer(w){
+function timer(w){if(demo()&&!blocked(current().id))return demoRest(w)
  let q=current()
  return card('<div class=center><b>'+(q?tx('REST · NEXT','راحة · التالي'):tx('CARDIO','كارديو'))+'</b></div><div class=clock></div>'+
  (q?h(T(item(q.id).name))+p(esc(item(q.id).eq)+' · '+(q.i+1)+' / '+item(q.id).targets.length+' · '+item(q.id).targets[q.i]+tx(' reps',' عدة'))+guide(q.id):'')+
@@ -66,6 +67,7 @@ function workout(){
  if(blocked(q.id))return h(tx('Exercise blocked','تمرين محظور'))+p(T(item(q.id).name))+options()+btn('pause',tx('Pause','إيقاف مؤقت'))
  if(view==='busy'||!safe(q.id))return busy(q)+btn('pause',tx('Pause','إيقاف مؤقت'))
  let e=item(q.id),i=q.i,n=e.targets[i],last=[...w.log].reverse().find(l=>l.id===q.id&&l.kg)||S.h.flatMap(x=>x.log.slice().reverse()).find(l=>l.id===q.id&&l.key===P.key&&l.kg)
+ if(demo())return demoLift(w,q,last)
  return '<small>'+esc(w.name)+' · '+(w.total-w.q.length+1)+' / '+w.total+'</small><progress value="'+i+'" max="'+e.targets.length+'"></progress>'+
  h(T(e.name))+'<b>'+esc(e.eq)+'</b>'+guide(q.id)+
  card(row('<b>'+tx('Set ','مجموعة ')+(i+1)+' / '+e.targets.length+'</b>','<strong>'+e.targets.map((a,j)=>j===i?'<b>['+a+']</b>':a).join(' · ')+'</strong>')+
@@ -78,6 +80,8 @@ function render(){
  root.innerHTML='<header><strong>❯❯ STRIDE</strong>'+ (back?btn('back',tx('Back','رجوع')):'')+btn('lang',S.ar?'EN':'عربي')+'</header>'+
  (!P?card('<b>01 / 01</b><h1>'+tx('Bring your plan.','خطتك معك.')+'</h1>'+p(tx('Choose your private JSON file once. Your workouts stay in this browser.','اختر ملف JSON الخاص مرة واحدة. تبقى التمارين في هذا المتصفح.'))+file(tx('Choose plan','اختر الخطة')),'hero'):
  S.w?workout():view==='history'?history():view==='settings'?settings():id?h(T(item(id).name))+guide(id):view==='done'?card(h(tx('Session saved','تم الحفظ'))+p(S.h[0].log.length+tx(' sets · ',' مجموعة · ')+fmt(Math.round(S.h[0].ms/1000)))+main('back',tx('Next session','الحصة التالية'))+btn('history',tx('History','السجل'))):home())+'<footer>'+version()+'</footer>'
+ const v=root.querySelector('video')
+ if(v){const b=root.querySelector('[data-go=movie]');v.muted=true;v.onpause=()=>b.textContent='▶';v.onplaying=()=>b.textContent='Ⅱ';v.play().catch(()=>b.textContent='▶')}
  tick()
 }
 function speak(s){
@@ -99,6 +103,7 @@ function act(a,id){
  case 'day':day=+id;break
  case 'preview':view=a+':'+id;break
  case 'history':case 'settings':case 'busy':view=a;break
+ case 'resetdemo':P=demoPlan();day=S.next=0;save(true);break
  case 'lang':S.ar=!S.ar;break
  case 'block':S.blocked=blocked(id)?S.blocked.filter(i=>i!==id):S.blocked.concat(id);view='settings';break
  case 'sound':S.voice=!S.voice;speak(tx('Voice on','تم تشغيل الصوت'));view='settings';break
@@ -146,6 +151,10 @@ function tick(){
 setInterval(tick,250);document.addEventListener('visibilitychange',tick)
 root.onclick=e=>{
  let b=e.target.closest('button');if(!b)return
+ if(b.dataset.go==='lang'){S.ar=!S.ar;save();render();return}
+ if(b.dataset.go==='edit'){const d=document.querySelector('#inputs');d.hidden=!d.hidden;return}
+ if(b.dataset.go==='movie'){let v=root.querySelector('video');if(v.paused)v.play().catch(()=>{});else v.pause();return}
+ if(b.dataset.go.startsWith('use:')){let id=b.dataset.go.split(':')[1];if(!safe(id))return;S.available[item(id).eq]=true;act('swap',id);return}
  if(b.dataset.go==='play'){
  let d=b.parentNode,v=d.dataset.video
  if(/^[a-zA-Z0-9_-]{11}$/.test(v))d.innerHTML='<iframe allow="autoplay; fullscreen" src="https://www.youtube-nocookie.com/embed/'+v+'?autoplay=1&loop=1&playlist='+v+'"></iframe>'
@@ -165,11 +174,11 @@ root.onchange=async e=>{
  let f=e.target.files?.[0],id=e.target.dataset.key;if(!f)return
  try{
  if(id==='plan'){
- let data=JSON.parse(await f.text()),plan=data.plan||data;validate(plan)
+ let data=JSON.parse(await f.text()),plan=data.plan||data;if(plan.key==='stride-demo')plan=demoPlan(plan.rows,plan.custom);else validate(plan)
  if(P&&!confirm(tx('Replace plan? A backup restore also replaces history. Export first.','استبدال الخطة؟ استعادة النسخة تستبدل السجل أيضا. صدّر أولا.')))return
  let state=data.state||{...S,next:0,rest:plan.rest||90}
  if(!Array.isArray(state.blocked)||!state.photos||!state.available||!Array.isArray(state.h)||state.w||!plan.days[state.next])throw Error()
- if(P&&P.key!==plan.key&&!data.state){state.photos={};state.blocked=Object.keys(plan.items)}
+ if(P&&P.key!==plan.key&&!data.state){state.photos={};state.blocked=S.blocked.length?Object.keys(plan.items):[]}
  P=plan;S=state;day=S.next;view='';save(true)
  navigator.storage?.persist?.()
  }else{
