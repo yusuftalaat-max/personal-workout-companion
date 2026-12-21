@@ -1,12 +1,30 @@
-# Stride · Preview 1.0
+# Stride · Preview 1.1
 
-An original, static workout companion. No account, backend, analytics, runtime library or bundled workouts. Open the Pages root via HTTPS. On Android Chrome use Menu → Add to Home screen. On iPhone use Safari → Share → Add to Home Screen. Launch the installed copy online before importing. Use a single tab.
+An original, static workout companion. No account, backend, analytics, or external runtime library. Open the Pages root via HTTPS. On Android Chrome use Menu → Add to Home screen. On iPhone use Safari → Share → Add to Home Screen. Tap Start workout. The first online visit caches the demonstration. Use a single tab.
 
 ## Privacy
 
-Choose a trusted local JSON plan. The browser saves a copy in IndexedDB on this origin. Other sites under the same GitHub Pages origin share that security boundary. Local data and backup files are unencrypted. YouTube is contacted when you request playback or follow a video link. Settings → Export backs up your plan, preferences, images and history between sessions. Restoring a backup overwrites local records. Clearing browser data or OS eviction may erase progress. No automatic device sync.
+No file is needed. Settings offers advanced private backups. Only import trusted files. The browser saves a copy in IndexedDB on this origin. Other sites under the same GitHub Pages origin share that security boundary. Local data and backup files are unencrypted. The public sample makes no YouTube requests. For legacy imported plans, YouTube is contacted when you request playback or follow a video link. Settings → Export backs up your plan, preferences, images and history between sessions. Restoring a backup overwrites local records. Clearing browser data or OS eviction may erase progress. No automatic device sync.
 
-## Plan format
+## Media
+
+The sample has four two-set movements with optional adjustments. The photographs are extracted from real footage. All seven public-domain videos were trimmed, muted, reframed, brightness adjusted and encoded for inline loops. Each linked source explicitly labels the work public domain.
+
+Video by Capt. Matthew Holfinger, U.S. Marine Corps Training and Education Command, via DVIDS. The appearance of U.S. Department of Defense (DoD) visual information does not imply or constitute DoD endorsement.
+
+- [Squat and dumbbell photo](https://www.dvidshub.net/video/549336/dumbbell-squat)
+- [Bent-over row](https://www.dvidshub.net/video/636921/dumbbell-bent-over-rows)
+- [Seated press and bench photo](https://www.dvidshub.net/video/636933/dumbbell-shoulder-press)
+- [Curl](https://www.dvidshub.net/video/636923/dumbbell-curl)
+- [Bodyweight squat](https://www.dvidshub.net/video/548443/body-weight-squat)
+- [Band row and band photo](https://www.dvidshub.net/video/640249/seated-band-row)
+- [Hammer curl](https://www.dvidshub.net/video/636924/dumbbell-hammer-curl)
+
+## Release 1.1
+
+session.js adds the built-in catalogue and guided screens. motion.js holds local MP4s and JPEGs. app.js retains the workout state and history engine. An existing private plan is preserved at the root. Use ?preview=11 for the sample alongside that plan. A session link can carry a compact numeric prescription for the four main exercise IDs in the URL fragment. It is stripped on load and handled locally. It is not encrypted. Protect the whole link and never encode identifying information or sensitive notes. Active workouts take precedence. Only the public sample is included.
+
+## Legacy plan format
 
 Use a private JSON editor. Keep all data out of the repository.
 
