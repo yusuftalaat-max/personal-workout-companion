@@ -13,7 +13,10 @@ const additions=[
 [1615,'Treadmill walk','مشي على السير','Treadmill','Attach safety clip. Start slowly and walk upright.','ثبّت مشبك الأمان وابدأ ببطء مع استقامة الجسم.',213,300],
 [1618,'Stationary bike','دراجة ثابتة','Bike','Adjust seat for a slight knee bend at the bottom. Start easy.','اضبط المقعد لثني بسيط للركبة أسفل الحركة وابدأ بهدوء.',212,300]]
 let bank={},draft,di=0,picks=[],filter='',query='',replaceId='',kitFilter=''
-const active=()=>S.plans?.[S.active]||P
+let selected=''
+const active=()=>S.plans?.[selected]||P
+const position=id=>id===(S.active||'')?S.next:(S.positions?.[id||'base']||0)
+const inSession=()=>['work','list','busy'].includes(view)||(view.startsWith('preview:')&&origin==='list')
 function buildBank(){
  if(!demo())protect(P)
  bank={...demoPlan().items}
@@ -44,24 +47,30 @@ const groups=[
 const matches=(id,g)=>g[2].test(bank[id].name[0].toLowerCase())
 const draftDay=()=>draft.days[di]
 function lookup(id){
- let e=S.w?.sourceDemo?.items[id]||P.items[id]||bank[id];if(!e)return
- let w=S.w,orig=w?.q.find(q=>q.id===id)?.orig||id
- let cfg=w?w.config?.[orig]:S.active?active().days[day]?.config?.[id]:null
+ let e=(inSession()&&S.w?.sourceDemo?.items[id])||P.items[id]||bank[id];if(!e)return
+ let w=inSession()?S.w:null,orig=w?.q.find(q=>q.id===id)?.orig||id
+ let cfg=w?w.config?.[orig]:selected?active().days[day]?.config?.[id]:null
  if(!w&&origin==='bank')cfg=null
  if(!w&&['editor','pick','review'].includes(origin)&&draft)cfg=draftDay()?.config[id]
  return cfg?{...e,...cfg}:e
 }
 let origin=''
 function plans(){
- return main('new',tx('＋ Create plan','＋ إنشاء خطة'))+[P,...Object.values(S.plans||{})].map(x=>{
- let id=x===P?'':x.id
- return card((x===active()?'<b>✓ '+tx('Active','نشطة')+'</b>':'')+h(id?esc(x.title):demo()?tx('Demo','تجربة'):tx('Coach plan','خطة المدرب'))+
- p(x.days.length+tx(' days',' أيام'))+btn('select:'+id,x===active()?tx('View days','عرض الأيام'):tx('Activate & view','تفعيل وعرض'),'selected')+row(btn('duplicate:'+id,tx('Duplicate','نسخ')),id?btn('modify:'+id,tx('Edit','تعديل'))+btn('delete:'+id,tx('Delete','حذف'),'warn'):''))
- }).join('')
+ const w=S.w
+ return (w?main('continue',tx('Resume workout','متابعة التمرين')+' · '+esc(w.name)):'')+
+ h(tx('My plans','خططي'))+(demo()?p(tx('Demo · Open your private link for the coach plan.','تجربة · افتح رابطك الخاص لخطة المدرب.')):'')+
+ [P,...Object.values(S.plans||{})].map(x=>{
+ const id=x===P?'':x.id,locked=w&&id===(S.active||'')
+ const name=id?esc(x.title):demo()?tx('Demo','تجربة'):tx('Coach plan','خطة المدرب')
+ const next=x.days[position(id)]||x.days[0]
+ return card(btn('select:'+id,'<span><b>'+name+'</b><br><small>'+x.cycle+tx(' days · Next · ',' أيام · التالي · ')+T(next.name)+'</small></span><b>'+tx('›','‹')+'</b>','tile')+
+ row(btn('duplicate:'+id,tx('Duplicate','نسخ')),id&&!locked?btn('modify:'+id,tx('Edit','تعديل'))+btn('delete:'+id,tx('Delete','حذف'),'warn'):''),id?'':'hero')
+ }).join('')+main('new',tx('＋ Create new plan','＋ إنشاء خطة جديدة'))
 }
-function switchTo(id){
- S.positions??={};S.positions[S.active||'base']=S.next;S.active=id;day=S.next=Math.min(S.positions[id||'base']||0,active().cycle-1)
- save();resetRoute();go('plans');go('plan')
+function adopt(){
+ const next=position(selected)
+ S.positions??={};S.positions[S.active||'base']=S.next
+ S.active=selected;S.next=next
 }
 const entry=(key,value,type='text')=>'<input data-field="'+key+'" type="'+type+'" '+(type==='number'?'min="1" max="86400" inputmode="numeric"':'maxlength="64"')+' value="'+esc(value)+'">'
 function editor(){
@@ -113,16 +122,16 @@ document.addEventListener('change',({target:t})=>{
  }
 })
 function manage(a,id=''){
- if(S.w)return false
+
  let x=id?S.plans?.[id]:P,d=draft?.days[di],c=d?.config[id],i=d?.ids.indexOf(id)
  switch(a){
  case 'plans':case 'bank':if(view!==a){if(a==='bank'&&['pick','review'].includes(view))filter=query=kitFilter='';go(a)}return true
- case 'select':switchTo(id);return true
+ case 'select':selected=id;go('plan',position(id));return true
  case 'delete':if(id&&confirm(tx('Delete this plan?','حذف الخطة؟'))){
- delete S.plans[id];if(S.active===id)switchTo('');resetRoute();save();go('plans')}return true
+ delete S.plans[id];if(S.active===id){selected='';adopt()}save();controls('home')}return true
  case 'new':case 'modify':case 'duplicate':
  draft=a==='new'?{title:'',days:[]}:{title:(id?x.title:tx('My workout','تماريني'))+(a==='duplicate'?tx(' copy',' نسخة'):''),cycle:x.cycle,cardio:x.cardio,days:x.days.map(d=>({name:d.name.slice(),rest:!d.ids.length,ids:d.ids.slice(),config:structuredClone(d.config||Object.fromEntries(d.ids.map(i=>[i,{targets:(P.items[i]||bank[i]).targets.slice(),rest:S.rest}])))}))}
- draft.id=a==='modify'?id:crypto.randomUUID();resetRoute();go('plans');go('editPlan');return true
+ draft.id=a==='modify'?id:crypto.randomUUID();go('editPlan');return true
  case 'addDay':case 'restDay':{
  let n=draft.days.length+1,r=a==='restDay';draft.days.push({name:r?['Rest','راحة']:['Day '+n,'يوم '+n],ids:[],config:{},rest:r});delete draft.cycle
  if(!r){di=n-1;go('editor');return true}break}
@@ -146,7 +155,7 @@ function manage(a,id=''){
  case 'copy':c.targets.fill(c.targets[0]);break
  case 'savePlan':
  if(!draft.title.trim()||!draft.days.some(d=>d.ids.length)||draft.days.some(d=>!d.name[0].trim()||(!d.rest&&!d.ids.length)))return alert(tx('Name your plan and add exercises to each training day.','سم الخطة وأضف تمارين لكل يوم تدريب.')),true
- draft.cycle??=draft.days.length;draft.notes=['',''];S.plans??={};S.plans[draft.id]=structuredClone(draft);switchTo(draft.id);return true
+ draft.cycle??=draft.days.length;draft.notes=['',''];S.plans??={};S.plans[draft.id]=structuredClone(draft);if(S.active===draft.id&&S.next>=draft.cycle)S.next=0;save();controls('home');return true
  default:return false
  }
  let expanded=[...document.querySelectorAll('[data-config][open]')].map(n=>n.dataset.config)
