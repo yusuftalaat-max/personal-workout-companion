@@ -24,6 +24,7 @@ function buildBank(){
  bank[i+201]={...clips[k],generic:true,name:[en,ar],eq,cue:[c,d],timed,targets:timed?[timed]:[10,10,10],alts:alt?[{id:String(alt),reason:['Similar exercise · adjust effort','تمرين مشابه · اضبط الجهد']}]:[]}
  })
  Object.assign(bank,structuredClone(P.items))
+ addFunctionalBank()
  Object.assign(arabic,{'Barbell + bench':'بار ومقعد','Pull-up bar':'عقلة','Calf machine':'جهاز السمانة','Preacher bench':'مسند الذراعين',Treadmill:'سير',Bike:'دراجة'})
 }
 function genericGuide(e){
@@ -43,8 +44,8 @@ const groups=[
 ['Glutes','أرداف',/squat|lunges|deadlift|hip thrust|leg press/],
 ['Core','بطن',/crunch|scissors|sit-up|leg raises|plank|back extension/],
 ['Cardio','كارديو',/bike|treadmill/],
-['Full body','جسم كامل',/deadlift|dumbbell squat/]]
-const matches=(id,g)=>g[2].test(bank[id].name[0].toLowerCase())
+['Full body','جسم كامل',/deadlift|dumbbell squat/],['Mobility','مرونة',/hip switches/]]
+const matches=(id,g)=>bank[id].groups?.includes(g[0])||g[2].test(bank[id].name[0].toLowerCase())
 const draftDay=()=>draft.days[di]
 function lookup(id){
  let e=(inSession()&&S.w?.sourceDemo?.items[id])||P.items[id]||bank[id];if(!e)return
@@ -52,6 +53,7 @@ function lookup(id){
  let cfg=w?w.config?.[orig]:selected?active().days[day]?.config?.[id]:null
  if(!w&&origin==='bank')cfg=null
  if(!w&&['editor','pick','review'].includes(origin)&&draft)cfg=draftDay()?.config[id]
+ if(cfg&&w&&e.functional&&orig!==id&&functionalIds.has(orig))cfg={...cfg,targets:cfg.targets.map(()=>e.targets[0])}
  return cfg?{...e,...cfg}:e
 }
 let origin=''
@@ -61,11 +63,11 @@ function plans(){
  h(tx('My plans','خططي'))+(demo()?p(tx('Demo · Open your private link for the coach plan.','تجربة · افتح رابطك الخاص لخطة المدرب.')):'')+
  [P,...Object.values(S.plans||{})].map(x=>{
  const id=x===P?'':x.id,locked=w&&id===(S.active||'')
- const name=id?esc(x.title):demo()?tx('Demo','تجربة'):tx('Coach plan','خطة المدرب')
+ const name=id?esc(planTitle(x)):demo()?tx('Demo','تجربة'):tx('Coach plan','خطة المدرب')
  const next=x.days[position(id)]||x.days[0]
  return card(btn('select:'+id,'<span><b>'+name+'</b><br><small>'+x.cycle+tx(' days · Next · ',' أيام · التالي · ')+T(next.name)+'</small></span><b>'+tx('›','‹')+'</b>','tile')+
  row(btn('duplicate:'+id,tx('Duplicate','نسخ')),id&&!locked?btn('modify:'+id,tx('Edit','تعديل'))+btn('delete:'+id,tx('Delete','حذف'),'warn'):''),id?'':'hero')
- }).join('')+main('new',tx('＋ Create new plan','＋ إنشاء خطة جديدة'))
+ }).join('')+(!S.plans?.[functionalPlanId]&&![...functionalIds].some(id=>P.items[id])?btn('addFunctional',tx('＋ Add functional strength plan','＋ أضف خطة القوة الوظيفية')):'')+main('new',tx('＋ Create new plan','＋ إنشاء خطة جديدة'))
 }
 function adopt(){
  const next=position(selected)
@@ -75,7 +77,7 @@ function adopt(){
 const entry=(key,value,type='text')=>'<input data-field="'+key+'" type="'+type+'" '+(type==='number'?'min="1" max="86400" inputmode="numeric"':'maxlength="64"')+' value="'+esc(value)+'">'
 function editor(){
  return h(tx('Plan name','اسم الخطة'))+entry('title',draft.title)+draft.days.map((d,i)=>row(btn('editDay:'+i,T(d.name)+' · '+(d.rest?tx('Rest','راحة'):d.ids.length)+' ›'),btn('removeDay:'+i,'×','tiny warn'))).join('')+
- row(btn('addDay',tx('＋ Training day','＋ يوم تدريب')),btn('restDay',tx('＋ Rest day','＋ يوم راحة')))+main('savePlan',tx('Save & activate','حفظ وتفعيل'))
+ row(btn('addDay',tx('＋ Training day','＋ يوم تدريب')),btn('restDay',tx('＋ Rest day','＋ يوم راحة')))+main('savePlan',tx('Save plan','حفظ الخطة'))
 }
 function editDay(){
  let d=draftDay()
@@ -126,11 +128,12 @@ function manage(a,id=''){
  let x=id?S.plans?.[id]:P,d=draft?.days[di],c=d?.config[id],i=d?.ids.indexOf(id)
  switch(a){
  case 'plans':case 'bank':if(view!==a){if(a==='bank'&&['pick','review'].includes(view))filter=query=kitFilter='';go(a)}return true
+ case 'addFunctional':if(ensureFunctionalPlan(true))save();controls('home');return true
  case 'select':selected=id;go('plan',position(id));return true
  case 'delete':if(id&&confirm(tx('Delete this plan?','حذف الخطة؟'))){
  delete S.plans[id];if(S.active===id){selected='';adopt()}save();controls('home')}return true
  case 'new':case 'modify':case 'duplicate':
- draft=a==='new'?{title:'',days:[]}:{title:(id?x.title:tx('My workout','تماريني'))+(a==='duplicate'?tx(' copy',' نسخة'):''),cycle:x.cycle,cardio:x.cardio,days:x.days.map(d=>({name:d.name.slice(),rest:!d.ids.length,ids:d.ids.slice(),config:structuredClone(d.config||Object.fromEntries(d.ids.map(i=>[i,{targets:(P.items[i]||bank[i]).targets.slice(),rest:S.rest}])))}))}
+ draft=a==='new'?{title:'',days:[]}:{title:(id?x.title:tx('My workout','تماريني'))+(a==='duplicate'?tx(' copy',' نسخة'):''),cycle:x.cycle,cardio:x.cardio,notes:x.notes?.slice(),days:x.days.map(d=>({name:d.name.slice(),paired:!!d.paired,rest:!d.ids.length,ids:d.ids.slice(),config:structuredClone(d.config||Object.fromEntries(d.ids.map(i=>[i,{targets:(P.items[i]||bank[i]).targets.slice(),rest:S.rest}])))}))}
  draft.id=a==='modify'?id:crypto.randomUUID();go('editPlan');return true
  case 'addDay':case 'restDay':{
  let n=draft.days.length+1,r=a==='restDay';draft.days.push({name:r?['Rest','راحة']:['Day '+n,'يوم '+n],ids:[],config:{},rest:r});delete draft.cycle
@@ -155,10 +158,11 @@ function manage(a,id=''){
  case 'copy':c.targets.fill(c.targets[0]);break
  case 'savePlan':
  if(!draft.title.trim()||!draft.days.some(d=>d.ids.length)||draft.days.some(d=>!d.name[0].trim()||(!d.rest&&!d.ids.length)))return alert(tx('Name your plan and add exercises to each training day.','سم الخطة وأضف تمارين لكل يوم تدريب.')),true
- draft.cycle??=draft.days.length;draft.notes=['',''];S.plans??={};S.plans[draft.id]=structuredClone(draft);if(S.active===draft.id&&S.next>=draft.cycle)S.next=0;save();controls('home');return true
+ draft.cycle??=draft.days.length;draft.notes??=['',''];S.plans??={};S.plans[draft.id]=structuredClone(draft);if(S.active===draft.id&&S.next>=draft.cycle)S.next=0;save();controls('home');return true
  default:return false
  }
  let expanded=[...document.querySelectorAll('[data-config][open]')].map(n=>n.dataset.config)
  let left=document.querySelector('.groups')?.scrollLeft,y=scrollY;render();for(let el of document.querySelectorAll('[data-config]'))if(expanded.includes(el.dataset.config))el.open=true
  if(left)document.querySelector('.groups').scrollLeft=left;scrollTo(0,y);return true
 }
+

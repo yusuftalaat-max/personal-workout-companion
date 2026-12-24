@@ -51,3 +51,35 @@ wger media and adaptations under [CC BY-SA 4.0](https://creativecommons.org/lice
 - [Plank](https://wger.de/media/exercise-images/458/b7bd9c28-9f1d-4647-bd17-ab6a3adf5770.png) by utkb via wger
 - [Treadmill Cardio](https://wger.de/media/exercise-images/1615/7792295c-83b6-4ea8-9353-ce02f0ad2559.jpg) by wger (creator unspecified) via wger
 - [Stationary bike cardio](https://wger.de/media/exercise-images/1618/c18baedc-ff98-4fb2-b4f5-38a05c12f637.png) by wger (creator unspecified) via wger
+
+
+### Preview 1.3.3 — complementary functional plan
+
+A generic, editable two-session template (12 distinct exercises, 24 sets) is added
+once to local personalized plans for an already unlocked coach program. On the
+public demo, use **Add functional strength plan** to try it. The original coach
+bundle and prior plans/history are not rewritten. A deleted template can be
+added again explicitly. The template is not automatically selected or started.
+
+Each day has three blocks of two movements. The guided queue alternates the two
+movements within each block, with 30 seconds after the first and 75 seconds
+after the second by default. A user can rest longer, defer or skip. Numeric
+defaults use the lower end of a suggested rep range; plank and carry use 40
+seconds. Carry is 20 seconds per hand. Advanced exercises are optional and
+include cautions or regressions. This is a general workout template, not an
+individual injury rehabilitation prescription.
+
+The template adds 12 exercises and three substitution entries to the bank.
+Technique links point to publicly accessible external tutorials; the existing
+CC BY-SA 4.0 plank illustration is reused. Exact-name coach illustrations can
+also be displayed from the unlocked local plan without redistributing them.
+Other new movements do not yet have bundled offline clips/photos. Do not
+mislabel a different movement's media as a demo.
+
+Local Chromium mobile viewport tests covered all 24 sets across both sessions,
+paired ordering, timed plank/carry and carry load, bilingual display, navigation
+back to Home, resume after reload, band substitution, and a synthetic coach-plan
+upgrade preserving the existing plan, prior personalized plan and avoiding
+duplicate creation. Exact encrypted coach content and physical devices were
+not tested. No private health information or original encrypted bundle was
+included in these changes.

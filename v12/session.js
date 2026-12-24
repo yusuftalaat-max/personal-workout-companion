@@ -46,17 +46,17 @@ function dashboard(){
 }
 
 function demoLift(w,q,last){
- const e=item(q.id),i=q.i,n=e.targets[i],load=e.clip?!['band','air'].includes(e.gear):!['Mat','Bench','Pull-up bar'].includes(e.eq)
- return row('<b>'+tx('Exercise ','تمرين ')+(w.total-w.q.length+1)+' / '+w.total+'</b>','<small>'+tx('Set ','مجموعة ')+(i+1)+' / '+e.targets.length+'</small>')+
+ const e=item(q.id),i=q.i,n=e.targets[i],load=e.functional?e.load:e.clip?!['band','air'].includes(e.gear):!['Mat','Bench','Pull-up bar'].includes(e.eq)
+ return row('<b>'+tx('Exercise ','تمرين ')+(w.paired?w.order.indexOf(q.orig)+1:w.total-w.q.length+1)+' / '+w.total+'</b>','<small>'+tx('Set ','مجموعة ')+(i+1)+' / '+e.targets.length+'</small>')+
  h(T(e.name))+guide(q.id)+
- '<div class="dose"><strong>'+n+tx(e.clip==='hammer'?' each side':' reps',e.clip==='hammer'?' لكل جانب':' تكرارات')+'</strong>'+btn('edit',tx('Adjust','تعديل')+(last?.kg&&load?' · '+esc(last.kg)+' kg':''))+'</div>'+
+ '<div class="dose"><strong>'+n+tx((e.perSide||e.clip==='hammer')?' each side':' reps',(e.perSide||e.clip==='hammer')?' لكل جانب':' تكرارات')+'</strong>'+btn('edit',tx('Adjust','تعديل')+(last?.kg&&load?' · '+esc(last.kg)+' kg':''))+'</div>'+
  '<div id="inputs" '+(q.reps||q.kg?'':'hidden')+'>'+row('<label>'+tx('Reps','التكرار')+'<input id=reps type=number min=1 max=999 inputmode=numeric value="'+esc(q.reps??n)+'"></label>','<label '+(load?'':'hidden')+'>'+(e.clip?tx('kg per hand','كجم لكل يد'):tx('Load · kg','الوزن · كجم'))+'<input id=kg type=number min=0 max=9999 step=any inputmode=decimal placeholder="–" value="'+esc(q.kg??last?.kg??'')+'"></label>')+'</div>'+
  main('log',tx('✓  Complete set','✓  إنهاء المجموعة'))+
- row(btn('busy',tx('Machine busy','الجهاز مشغول')),btn('pause',tx('Pause','توقف مؤقت')),btn('pain',tx('Pain','ألم'),'warn'))+
+ row(btn('busy',e.functional?tx('Alternative / busy','بديل / مشغول'):tx('Machine busy','الجهاز مشغول')),btn('pause',tx('Pause','توقف مؤقت')),btn('pain',tx('Pain','ألم'),'warn'))+
  fold(tx('More options','خيارات أخرى'),options()+(w.undo?btn('undo',tx('Undo last set','تراجع عن آخر مجموعة')):''))
 }
 function demoRest(w){
  const q=current(),e=item(q.id)
- return '<div class=center><b>'+tx('REST','استراحة')+'</b><div class=clock></div></div>'+row('<b>'+tx('UP NEXT','التالي')+'</b>','<small>'+tx('Set ','مجموعة ')+(q.i+1)+' / '+e.targets.length+'</small>')+h(T(e.name)+' · '+e.targets[q.i]+(e.timed?tx(' sec',' ث'):tx(e.clip==='hammer'?' per side':' reps',e.clip==='hammer'?' لكل جانب':' تكرارات')))+
+ return '<div class=center><b>'+tx('REST','استراحة')+'</b><div class=clock></div></div>'+row('<b>'+tx('UP NEXT','التالي')+'</b>','<small>'+tx('Set ','مجموعة ')+(q.i+1)+' / '+e.targets.length+'</small>')+h(T(e.name)+' · '+e.targets[q.i]+(e.timed?tx(' sec',' ث'):tx((e.perSide||e.clip==='hammer')?' per side':' reps',(e.perSide||e.clip==='hammer')?' لكل جانب':' تكرارات')))+
  guide(q.id)+main('endtimer',tx('End rest','إنهاء الراحة'))+row(btn('extend','+30 s'),btn('pause',tx('Pause','توقف مؤقت')))
 }

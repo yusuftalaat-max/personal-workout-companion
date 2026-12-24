@@ -97,10 +97,10 @@ req.onsuccess=()=>{
    }else selectOriginal()
   }
   selected=S.active||"";if(!active().days[S.next])S.next=0;park()
-  buildBank();S.rest??=P.rest;day=S.next;loaded=true
+  buildBank();S.rest??=P.rest;const added=ensureFunctionalPlan();day=S.next;loaded=true
   if(!backup&&P.revision==='p12-1'&&!recovered&&b.result)db.transaction('data','readwrite').objectStore('data').put(P,profile+'original')
   if(!b.result||recovered)save(true)
-  else if(privateEntry)save()
+  else if(privateEntry||added)save()
   H.scrollRestoration='manual';resetRoute();render()
  }
 }
@@ -110,9 +110,9 @@ if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(
  function check(){if(r.waiting&&navigator.serviceWorker.controller){update=true;const f=document.querySelector('footer');if(f)f.textContent=version()}}
  check();r.onupdatefound=()=>{r.installing?.addEventListener('statechange',check)}
 })
-const version=()=> 'STRIDE   /   PREVIEW 1.3.2'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
+const version=()=> 'STRIDE   /   PREVIEW 1.3.3'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
 const btn=(action,label,c='')=>'<button class="'+c+'" data-go="'+action+'">'+label+'</button>',main=(a,b)=>btn(a,b,'primary'),row=(...x)=>'<div class=row>'+x.join('')+'</div>',card=(x,c='')=>'<section class="card '+c+'">'+x+'</section>',h=x=>'<h2>'+x+'</h2>',p=x=>'<p>'+x+'</p>',fold=(n,x)=>'<details><summary>'+n+'</summary>'+x+'</details>',file=(n,k='plan')=>'<label class=file>'+n+'<input hidden style="display:none" type=file accept="'+(k=='plan'?'.json,application/json':'image/*')+'" data-key="'+k+'"></label>'
-const item=lookup,pic=id=>'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+(item(id).timed?tx(' sec',' ث'):'')+'</small>'+extra+'</span>','tile')
+const item=lookup,pic=id=>item(id).photo||item(id).image?'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">':'',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+(item(id).timed?tx(' sec',' ث'):item(id).perSide?tx(' per side',' لكل جانب'):'')+'</small>'+extra+'</span>','tile')
 const fmt=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
 const current=()=>S.w?.q[0],blocked=id=>S.blocked.includes(id),safe=id=>!blocked(id)&&S.available[item(id).eq]!==false
 const arabic={'T-bar':'جهاز تي بار',Pulldown:'جهاز السحب العلوي','Dumbbell + bench':'دمبل ومقعد','Pec deck':'جهاز تفتيح الصدر والكتف الخلفي',Dumbbell:'دمبل',Barbell:'بار','Roman chair':'مقعد تمديد الظهر','Smith + bench':'جهاز سميث ومقعد','Press machine':'جهاز ضغط الكتف',Cable:'بكرة كابل','Barbell + rack':'بار وحامل','Leg extension':'جهاز تمديد الركبة','Leg press':'جهاز دفع الأرجل','Leg curl':'جهاز ثني الركبة',Smith:'جهاز سميث','Seated row':'جهاز التجديف جالسا','Row machine':'جهاز التجديف','Cable + rope':'كابل بحبل',Mat:'حصيرة',Bench:'مقعد'}
@@ -120,7 +120,7 @@ const gear=e=>e.clip?T(kit[e.gear]):esc(S.ar?arabic[e.eq]||e.eq:e.eq)
 const sets=e=>'<bdi dir=ltr>'+e.targets.join(' · ')+'</bdi>'
 function guide(id){
  const e=item(id)
- if(e.generic)return genericGuide(e);if(e.clip)return film(id)
+ if(e.functional)return functionalGuide(e);if(e.generic)return genericGuide(e);if(e.clip)return film(id)
  let video=e.movie?'<div class="film"><video muted autoplay loop playsinline aria-label="'+T(e.name)+'" poster="'+e.photo+'" src="'+e.movie+'"></video>'+btn('movie','Ⅱ')+'</div>':''
  const picture='<img class=demo alt="'+T(e.name)+'" src="'+e.image+'">'
  const photo=S.photos[id]||e.photo
@@ -134,10 +134,10 @@ function planDay(i){
  const d=active().days[i],n=d.ids.reduce((sum,id)=>sum+item(id).targets.length,0)
  return card('<b>'+(i<active().cycle?tx('DAY ','اليوم ')+(i+1):tx('EXTRA','إضافي'))+'</b><h1>'+T(d.name)+'</h1>'+p(n?d.ids.length+tx(' exercises · ',' تمارين · ')+n+tx(' sets',' مجموعة'):tx('Recovery day','يوم راحة'))+
  (n?(S.w&&!S.w.sourceDemo&&(S.active||'')===selected&&S.w.day===i?main('continue',tx('Resume workout','متابعة التمرين')):main('start',tx('Start workout →','ابدأ التمرين ←'))):main('restday',tx('Continue to next day','الانتقال لليوم التالي'))),'hero')+
- d.ids.map(id=>tile(id,'preview',blocked(id)?' ⛔':'')).join('')
+ (d.paired?p(tx('Alternate one set of each exercise, then rest and repeat before the next block.','بدّل مجموعة من كل تمرين ثم استرح وكرر قبل المجموعة التالية.'))+Array.from({length:Math.ceil(d.ids.length/2)},(_,j)=>card(h(blockName(j))+d.ids.slice(j*2,j*2+2).map(id=>tile(id,'preview',blocked(id)?' ⛔':'')).join(''))).join(''):d.ids.map(id=>tile(id,'preview',blocked(id)?' ⛔':'')).join(''))
 }
 function plan(){
- return h(esc(active().title)||tx('My Training Plan','خطتي التدريبية'))+active().days.map((d,i)=>btn('day:'+i,'<b>'+(i<active().cycle?i+1:'＋')+'</b><span>'+T(d.name)+'</span><small>'+(d.ids.length?d.ids.length+tx(' exercises',' تمارين'):tx('Recovery','راحة'))+'</small>',i===position(selected)?'tile selected':'tile')).join('')+
+ return h(esc(planTitle(active()))||tx('My Training Plan','خطتي التدريبية'))+active().days.map((d,i)=>btn('day:'+i,'<b>'+(i<active().cycle?i+1:'＋')+'</b><span>'+T(d.name)+'</span><small>'+(d.ids.length?d.ids.length+tx(' exercises',' تمارين'):tx('Recovery','راحة'))+'</small>',i===position(selected)?'tile selected':'tile')).join('')+
  (active().cardio?btn('cardio',tx('Start cardio · ','ابدأ الكارديو · ')+active().cardio+tx(' min',' دقيقة')):'')+p(T(active().notes))
 }
 function detail(id){
@@ -157,7 +157,7 @@ function queue(){
 function busy(q){
  const e=item(q.id)
  const choices=e.alts.filter(a=>safe(a.id)&&!S.w.order.includes(a.id)&&!S.w.q.some(v=>v.id===a.id)&&!S.w.log.some(v=>v.id===a.id)&&(S.w.config||item(a.id).targets.join()===e.targets.join()))
- return h(tx('Equipment busy?','الجهاز مشغول؟'))+choices.map(a=>'<b>'+T(a.reason)+'</b>'+h(T(item(a.id).name))+guide(a.id)+p(tx('Use only if familiar and suitable. Check the load.','اختر حركة مألوفة ومناسبة وراجع الوزن.'))+main('use:'+a.id,tx('Available · use this','متاح · استخدم البديل'))).join('')+
+ return h(e.functional?tx('Choose an alternative','اختر بديلاً'):tx('Equipment busy?','الجهاز مشغول؟'))+choices.map(a=>'<b>'+T(a.reason)+'</b>'+h(T(item(a.id).name))+guide(a.id)+p(tx('Use only if familiar and suitable. Check the load.','اختر حركة مألوفة ومناسبة وراجع الوزن.'))+main('use:'+a.id,tx('Available · use this','متاح · استخدم البديل'))).join('')+
  (!choices.length?card(tx('No matching substitute. Defer or skip.','لا يوجد بديل مناسب. أجّل التمرين أو تخطّه.')):'')+row(options())
 }
 
@@ -175,7 +175,7 @@ function options(){return (S.w.q.length>1?btn('defer',tx('Move to end','تأجي
 function timed(q,running){
  const e=item(q.id)
  return h(T(e.name))+p(tx('Set ','مجموعة ')+(q.i+1)+' / '+e.targets.length)+guide(q.id)+'<div class=clock>'+fmt(e.targets[q.i])+'</div>'+
- (running?'':main('begin',tx('Start timer','ابدأ المؤقت')))+row(running?btn('skip',tx('Skip','تخط')):btn('busy',tx('Machine busy','الجهاز مشغول')),btn('pause',tx('Pause','توقف مؤقت')),btn('pain',tx('Pain','ألم'),'warn'))
+ (e.load&&!running?'<label>'+tx('Load · kg (optional)','الوزن · كجم (اختياري)')+'<input id=kg type=number min=0 max=9999 step=any inputmode=decimal value="'+esc(q.kg??S.h.flatMap(x=>x.log.slice().reverse()).find(l=>l.id===q.id&&l.key===P.key&&l.kg)?.kg??'')+'"></label>':'')+(running?'':main('begin',tx('Start timer','ابدأ المؤقت')))+row(running?btn('skip',tx('Skip','تخط')):btn('busy',e.functional?tx('Alternative / busy','بديل / مشغول'):tx('Machine busy','الجهاز مشغول')),btn('pause',tx('Pause','توقف مؤقت')),btn('pain',tx('Pain','ألم'),'warn'))
 }
 function timer(w){if(w.timing)return timed(current(),true)
 if(current()&&!blocked(current().id))return demoRest(w)
@@ -187,12 +187,12 @@ if(current()&&!blocked(current().id))return demoRest(w)
 function workout(){
  let w=S.w,q=current()
  if(w.paused)return card(h(esc(w.name))+main('resume',tx('Resume','متابعة'))+btn('stop',tx('End & save partial','إنهاء وحفظ الجزء المنجز'),'warn'))
- if(w.until)return timer(w)
+ if(w.until)return functionalBlock(w)+timer(w)
  if(!q)return main('go',tx('Start countdown','ابدأ العد'))
  if(blocked(q.id))return h(tx('Exercise blocked','تمرين محظور'))+p(T(item(q.id).name))+options()+btn('pause',tx('Pause','إيقاف مؤقت'))
  if(view==='busy'||!safe(q.id))return busy(q)+btn('pause',tx('Pause','إيقاف مؤقت'))
  let e=item(q.id),i=q.i,n=e.targets[i],last=[...w.log].reverse().find(l=>l.id===q.id&&l.kg)||S.h.flatMap(x=>x.log.slice().reverse()).find(l=>l.id===q.id&&l.key===P.key&&l.kg)
- return e.timed?timed(q,false):demoLift(w,q,last)
+ return functionalBlock(w)+(e.timed?timed(q,false):demoLift(w,q,last))
 }
 let epoch=0,depth=0
 const route=()=>({epoch,depth,view,day,y:scrollY,origin,di,left:document.querySelector('.groups')?.scrollLeft})
@@ -291,18 +291,19 @@ function act(a,id){
  save();go('day',day);return}
  case 'start':case 'cardio':{
  adopt();let d=active().days[day],c=a==='cardio'
- S.w={config:d.config?structuredClone(d.config):null,planTitle:active().title,name:c?'Cardio':d.name[+S.ar],day:c?null:day,start:t,breaks:0,ready:t,total:d.ids.length,order:c?[]:d.ids.slice(),actual:{},skipped:[],q:c?[]:d.ids.map(id=>({id,orig:id,i:0})),log:[],events:[],until:c?t+active().cardio*60000:0}
+ S.w={config:d.config?structuredClone(d.config):null,paired:!c&&!!d.paired,planTitle:active().title,name:c?'Cardio':d.name[+S.ar],day:c?null:day,start:t,breaks:0,ready:t,total:d.ids.length,order:c?[]:d.ids.slice(),actual:{},skipped:[],q:c?[]:d.ids.map(id=>({id,orig:id,i:0})),log:[],events:[],until:c?t+active().cardio*60000:0}
  break}
- case 'begin':w.timing=true;w.ready=t;w.until=t+item(q.id).targets[q.i]*1000;break
+ case 'begin':{let input=document.querySelector('#kg');if(input){if(!input.checkValidity()){alert(tx('Check your entries','راجع القيم'));return}q.kg=input.value}w.timing=true;w.ready=t;w.until=t+item(q.id).targets[q.i]*1000;break}
  case 'log':{
  let r=document.querySelector('#reps'),k=document.querySelector('#kg')
- if(w.timing){r={value:item(q.id).targets[q.i],checkValidity:()=>true};k={value:'',checkValidity:()=>true};delete w.timing;w.until=0}
+ if(w.timing){r={value:item(q.id).targets[q.i],checkValidity:()=>true};k={value:q.kg??'',checkValidity:()=>true};delete w.timing;w.until=0}
  if(!r.value||!r.checkValidity()||!k.checkValidity()||!Number.isInteger(+r.value))return alert(tx('Check your entries','راجع القيم'))
  let e=item(q.id)
  w.undo=structuredClone(w.q)
  w.log.push({timed:!!e.timed,original:q.orig,key:P.key,id:q.id,name:e.name[+S.ar]+' · '+e.eq,n:+r.value,target:e.targets[q.i],kg:k.value,sec:e.timed?e.targets[q.i]:Math.max(0,Math.round((t-w.ready)/1000))})
  delete q.reps;delete q.kg
  if(++q.i>=e.targets.length)advance()
+ else if(w.paired&&w.q[1]&&pairFor(w,w.q[1].orig)===pairFor(w,q.orig)){w.q.splice(0,1);w.q.splice(1,0,q)}
  if(S.w){w.until=t+(e.rest||S.rest)*1000;speak(tx('Rest','راحة'))}
  break}
  case 'undo':if(w.undo){w.q=w.undo;w.log.pop();delete w.undo;w.ready=t}break
@@ -373,11 +374,11 @@ root.onchange=async e=>{
  if(!Array.isArray(d.name)||new Set(d.ids).size!==d.ids.length)throw Error()
  for(let i of d.ids){
  let c=d.config[i]
- if(!/^\d+$/.test(i)||(!allowed[i]&&!(+i>=201&&+i<=213))||!c.targets.length||![...c.targets,c.rest].every(n=>Number.isInteger(n)&&n>0))throw Error()
+ if(!/^\d+$/.test(i)||(!allowed[i]&&!(+i>=201&&+i<=213)&&!functionalIds.has(i))||!c.targets.length||![...c.targets,c.rest].every(n=>Number.isInteger(n)&&n>0))throw Error()
  }
  }
  }
- P=plan;S=state;buildBank();day=S.next;resetRoute();save(true)
+ P=plan;S=state;buildBank();ensureFunctionalPlan();day=S.next;resetRoute();save(true)
  navigator.storage?.persist?.()
  }else{
  let im=await createImageBitmap(f),c=document.createElement('canvas'),scale=Math.min(1,960/Math.max(im.width,im.height))
@@ -388,3 +389,4 @@ root.onchange=async e=>{
 }
 window.addEventListener('pageshow',e=>{if(e.persisted&&loaded)controls('home')})
 window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#unlock='))location.reload()})
+
