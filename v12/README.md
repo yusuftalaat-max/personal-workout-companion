@@ -100,3 +100,57 @@ Tested locally with the actual 1.3.2 shell and a synthetic coach profile, includ
 1.3.3 waiting in the background while two tabs stayed open, offline restart,
 personalized plan and history preservation, and automatic appearance of the
 functional plan. Physical iOS/Android verification remains pending.
+
+### Preview 1.3.5 — shareable, visual and current
+
+The normal /v12/ browser URL now opens a public starter workout and a separate
+Functional Strength, Core & Mobility plan without requiring an account,
+import, private link or configuration. Each browser/device stores its own
+custom plans and history locally. Your existing private coach plan and
+encrypted bundle are unchanged, and remain accessible only using the original
+private link or previously unlocked local storage. No cloud synchronization
+or authentication is provided. Do not share a private unlock link.
+
+Online navigations of /v12/ and /v12/index.html fetch the latest HTML rather
+than serving cached HTML first. A fully cached, versioned shell remains
+available offline. New workers activate without interrupting ongoing workouts,
+and the next online browser opening receives the current release. Older
+workers already installed on a device may need one additional reopen or the
+existing /v12/update.html helper once to migrate. All core application scripts
+for this release have immutable filenames; old paths remain available to
+older sessions. Local storage and IndexedDB keys are unchanged.
+
+New bundled demonstrations: 12/12 functional plan exercises have in-app
+visuals; 11 loop (seven continuous clips/animations including one explicitly
+labeled unsupported RDL reference, four illustrated position loops), one
+ab-wheel setup image. The band Pallof alternative uses the clearly labeled
+cable reference, the kettlebell deadlift alternative adds a two-position
+illustration, and the heel-tap alternative still links to an external tutorial.
+No motion is fabricated by interpolating two stills. AI-generated illustrated
+positions are labeled as references, not coach-validated demonstrations.
+Media content is separate from training prescriptions; none of the original
+coach data, history, targets or personal plans are regenerated.
+
+Media register (new files in demos135):
+- reverse-lunge.mp4/.jpg: Capt. Matthew Holfinger, U.S. Marine Corps Training
+  and Education Command, [DVIDS Stationary Reverse Lunge](https://www.dvidshub.net/video/551833/stationary-reverse-lunge).
+  Public domain. Cropped and trimmed, audio removed. The appearance of U.S.
+  Department of Defense visual information does not imply or constitute DoD endorsement.
+- pallof, plank, dead-bug, swing, rdl, woodchop: [MuscleOS exercise animations](https://www.muscleos.app/exercises),
+  CC0 1.0. Locally encoded silent MP4 and poster. RDL and band Pallof are
+  explicitly labeled references, not exact equipment/support configurations.
+- hip-dips, hip-switch, reverse-crunch, ab-wheel, suitcase, kb-deadlift:
+  [Open Exercise Illustrations](https://github.com/hitmanrepo/open-exercise-illustrations),
+  CC0 1.0 AI-generated artwork. Locally encoded still position loops and posters;
+  hip switch shows mirrored reference poses, ab wheel is setup-only.
+  These are not a clinical or coach validation of technique. No claim is made
+  that any machine shown is the exact model at a particular gym.
+
+QA: Chromium 159 mobile viewport, two isolated browser contexts; all 24
+functional sets EN/AR, timed plank/carry, navigation, workout resume, busy
+substitution, 11 looping visuals and ab-wheel still while offline; real 1.3.4
+worker to 1.3.5 with another tab open, synthetic coach fixture and existing
+personalized plan/history unchanged. A simulated later HTML/script release
+was served on navigation even before a new worker activated; offline fallback
+still opened the complete prior shell. Physical Android/iPhone and the user's
+private decrypted plan were not inspected or tested.
