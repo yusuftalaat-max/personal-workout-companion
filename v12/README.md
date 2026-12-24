@@ -83,3 +83,20 @@ upgrade preserving the existing plan, prior personalized plan and avoiding
 duplicate creation. Exact encrypted coach content and physical devices were
 not tested. No private health information or original encrypted bundle was
 included in these changes.
+
+### Preview 1.3.4 — update recovery
+
+A previously downloaded preview could remain waiting indefinitely if an installed
+app or another tab was still open. The worker now activates after caching its
+entire versioned shell, without forcibly reloading active workouts. The next
+page load receives the new shell; the app also displays an explicit update
+button for future updates. Previous shell caches are retained for existing old
+documents; the private data store is untouched. An optional update helper at
+/v12/update.html checks that the new worker is active in the current browser.
+It does not access or clear the private database. Use the existing private link
+in the same browser after the update.
+
+Tested locally with the actual 1.3.2 shell and a synthetic coach profile, including
+1.3.3 waiting in the background while two tabs stayed open, offline restart,
+personalized plan and history preservation, and automatic appearance of the
+functional plan. Physical iOS/Android verification remains pending.

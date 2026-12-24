@@ -106,11 +106,30 @@ req.onsuccess=()=>{
 }
 req.onerror=()=>root.textContent='Enable browser storage'
 
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(r=>{
- function check(){if(r.waiting&&navigator.serviceWorker.controller){update=true;const f=document.querySelector('footer');if(f)f.textContent=version()}}
- check();r.onupdatefound=()=>{r.installing?.addEventListener('statechange',check)}
-})
-const version=()=> 'STRIDE   /   PREVIEW 1.3.3'+(update?tx(' · Close all app tabs to update',' · أغلق التطبيق للتحديث'):'')
+if('serviceWorker'in navigator){
+ let controlled=!!navigator.serviceWorker.controller
+ function readyUpdate(){
+  update=true
+  const f=document.querySelector('footer')
+  if(f)f.innerHTML=version()+btn('refresh',tx('Update Stride','تحديث سترايد'))
+ }
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(controlled)readyUpdate()
+  controlled=!!navigator.serviceWorker.controller
+ })
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>{
+  let checked=0
+  function check(){
+   if(r.waiting&&navigator.serviceWorker.controller)readyUpdate()
+   if(navigator.onLine&&Date.now()-checked>60000){
+    checked=Date.now();r.update().catch(()=>{})
+   }
+  }
+  check()
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+ }).catch(()=>{})
+}
+const version=()=> 'STRIDE   /   PREVIEW 1.3.4'+(update?tx(' · Update ready',' · تحديث جاهز'):'')
 const btn=(action,label,c='')=>'<button class="'+c+'" data-go="'+action+'">'+label+'</button>',main=(a,b)=>btn(a,b,'primary'),row=(...x)=>'<div class=row>'+x.join('')+'</div>',card=(x,c='')=>'<section class="card '+c+'">'+x+'</section>',h=x=>'<h2>'+x+'</h2>',p=x=>'<p>'+x+'</p>',fold=(n,x)=>'<details><summary>'+n+'</summary>'+x+'</details>',file=(n,k='plan')=>'<label class=file>'+n+'<input hidden style="display:none" type=file accept="'+(k=='plan'?'.json,application/json':'image/*')+'" data-key="'+k+'"></label>'
 const item=lookup,pic=id=>item(id).photo||item(id).image?'<img alt="" src="'+esc(item(id).photo||item(id).image)+'">':'',tile=(id,a='preview',extra='')=>btn(a+':'+id,pic(id)+'<span>'+T(item(id).name)+'<br><small>'+gear(item(id))+' · '+item(id).targets.join(' / ')+(item(id).timed?tx(' sec',' ث'):item(id).perSide?tx(' per side',' لكل جانب'):'')+'</small>'+extra+'</span>','tile')
 const fmt=s=>[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':')
@@ -227,6 +246,7 @@ function controls(a,id){
  if(a==='back'){if(depth)H.back();else{day=S.next;resetRoute();render()}return true}
  if(a==='return'){go('work');return true}
  if(a==='home'){park();day=S.next;resetRoute();render();scrollTo(0,0);return true}
+ if(a==='refresh'){if(['editPlan','editor','pick','review'].includes(view)&&!confirm(tx('Reload now? Unsaved plan edits will be lost.','إعادة التحميل الآن؟ ستفقد تعديلات الخطة غير المحفوظة.')))return true;park();location.reload();return true}
  if(a==='preview'){go('preview:'+id);return true}
  if(a==='day'){go('day',+id);return true}
  if(['plan','history','settings'].includes(a)){if(view!==a)go(a);return true}
@@ -248,7 +268,7 @@ function render(){
  const page={plans,bank:bankPage,pick:bankPage,review:bankPage,editPlan:editor,editor:editDay}[view]
  const content=page?page():id?detail(id):w&&inSession()?(view==='list'?queue():workout()):view==='history'?workoutHistory():view==='settings'?settings():view==='plan'?plan():view==='day'?planDay(day):view==='done'?card(h(tx('Session saved','تم الحفظ'))+p(S.h[0].log.length+tx(' sets · ',' مجموعة · ')+fmt(Math.round(S.h[0].ms/1000)))+main('home',tx('Home','الرئيسية'))+btn('history',tx('History','السجل'))):plans()
  root.innerHTML='<header><strong>❯❯ STRIDE</strong>'+ (view==='work'&&w?.order.length?btn('list',tx('Workout list','قائمة التمرين')):view&&view!=='done'?btn('back',tx('‹ Back','رجوع ›')):'')+btn('settings','⚙')+btn('lang',S.ar?'EN':'عربي')+'</header>'+
- content+'<footer>'+version()+'</footer><nav>'+[['home','Home','الرئيسية'],['bank','Exercises','التمارين'],['history','History','السجل']].map(([k,en,ar])=>btn(k,tx(en,ar),k===(origin||'home')?'current':'')).join('')+'</nav>'
+ content+'<footer>'+version()+(update?btn('refresh',tx('Update Stride','تحديث سترايد')):'')+'</footer><nav>'+[['home','Home','الرئيسية'],['bank','Exercises','التمارين'],['history','History','السجل']].map(([k,en,ar])=>btn(k,tx(en,ar),k===(origin||'home')?'current':'')).join('')+'</nav>'
  narrow()
  root.querySelector('[data-go=settings]')?.setAttribute('aria-label',tx('Settings','الإعدادات'))
  const v=root.querySelector('video')
